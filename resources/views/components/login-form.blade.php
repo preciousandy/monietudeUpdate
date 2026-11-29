@@ -1,22 +1,30 @@
 <form wire:submit.prevent="login" class="w-full space-y-5">
-    {{-- Form Header --}}
-    <div class="space-y-1.5 text-center sm:text-left">
-        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-extrabold uppercase tracking-wider">
-            <i class="fa fa-shield-halved text-[10px]"></i>
-            <span>Merchant Portal</span>
+    {{-- Quick Sign In / Register Tab Switcher --}}
+    <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 border border-slate-200/80 text-xs font-extrabold">
+        <div class="py-2 px-3 rounded-xl bg-white text-slate-900 shadow-2xs text-center flex items-center justify-center gap-1.5">
+            <i class="fa fa-right-to-bracket text-emerald-600"></i>
+            <span>Sign In</span>
         </div>
+        <a href="{{ route('register') }}" class="py-2 px-3 rounded-xl text-slate-500 hover:text-slate-900 text-center flex items-center justify-center gap-1.5 transition">
+            <i class="fa fa-user-plus text-slate-400"></i>
+            <span>Create Account</span>
+        </a>
+    </div>
+
+    {{-- Form Header --}}
+    <div class="space-y-1 pt-1">
         <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             Welcome back 👋
         </h2>
         <p class="text-xs sm:text-sm text-slate-500">
-            Enter your credentials to access your {{ config('app.name') }} dashboard.
+            Sign in with your registered email to access your {{ config('app.name') }} merchant account.
         </p>
     </div>
 
     {{-- Email Input --}}
     <div class="space-y-1.5">
         <label for="email" class="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-            Email Address
+            Merchant Email Address
         </label>
         <div class="relative">
             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
@@ -29,8 +37,8 @@
                 required
                 autofocus
                 autocomplete="email"
-                placeholder="you@company.com"
-                class="block w-full pl-10 pr-4 py-3 text-sm font-medium text-slate-900 bg-slate-50/80 border border-slate-200 rounded-xl placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                placeholder="merchant@company.com"
+                class="block w-full pl-10 pr-4 py-3 text-sm font-semibold text-slate-900 bg-slate-50/90 border border-slate-200 rounded-xl placeholder:text-slate-400 placeholder:font-normal focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
             />
         </div>
         <x-input-error :messages="$errors->get('email')" class="mt-1" />
@@ -60,8 +68,8 @@
                 wire:model="password"
                 required
                 autocomplete="current-password"
-                placeholder="••••••••••••"
-                class="block w-full pl-10 pr-11 py-3 text-sm font-medium text-slate-900 bg-slate-50/80 border border-slate-200 rounded-xl placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                placeholder="Enter your password"
+                class="block w-full pl-10 pr-11 py-3 text-sm font-semibold text-slate-900 bg-slate-50/90 border border-slate-200 rounded-xl placeholder:text-slate-400 placeholder:font-normal focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
             />
             <button
                 type="button"
@@ -77,7 +85,7 @@
         <x-input-error :messages="$errors->get('password')" class="mt-1" />
     </div>
 
-    {{-- Remember Me --}}
+    {{-- Remember Me & Security Pill --}}
     <div class="flex items-center justify-between pt-0.5">
         <label for="remember_me" class="inline-flex items-center cursor-pointer select-none">
             <input
@@ -86,10 +94,14 @@
                 class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                 wire:model="remember"
             >
-            <span class="ml-2 text-xs sm:text-sm font-medium text-slate-600">
+            <span class="ml-2 text-xs font-semibold text-slate-600">
                 {{ __('Keep me signed in') }}
             </span>
         </label>
+
+        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400">
+            <i class="fa fa-shield-halved text-emerald-600"></i> 2FA Protected
+        </span>
     </div>
 
     {{-- Submit Button --}}
@@ -97,7 +109,7 @@
         <button
             type="submit"
             wire:loading.attr="disabled"
-            class="w-full py-3.5 px-5 rounded-xl font-extrabold text-sm text-white shadow-lg shadow-emerald-600/20 hover:shadow-emerald-600/30 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+            class="w-full py-3.5 px-5 rounded-xl font-extrabold text-sm text-white shadow-lg shadow-emerald-600/25 hover:shadow-emerald-600/35 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
             style="background: linear-gradient(135deg, #059669 0%, #047857 100%);"
         >
             <span wire:loading.remove wire:target="login" class="inline-flex items-center gap-2">
@@ -106,7 +118,7 @@
             </span>
             <span wire:loading wire:target="login" class="inline-flex items-center gap-2">
                 <i class="fa fa-spinner fa-spin"></i>
-                <span>Signing in...</span>
+                <span>Authenticating...</span>
             </span>
         </button>
     </div>
@@ -114,11 +126,10 @@
     {{-- Divider & Sign Up Link --}}
     <div class="pt-4 border-t border-slate-100 text-center">
         <p class="text-xs sm:text-sm text-slate-500">
-            Don't have a merchant account?
+            New to {{ config('app.name') }}?
             <a href="{{ route('register') }}" class="font-extrabold text-emerald-600 hover:text-emerald-700 hover:underline ml-1">
-                Create an Account →
+                Create a Merchant Account →
             </a>
         </p>
     </div>
 </form>
-

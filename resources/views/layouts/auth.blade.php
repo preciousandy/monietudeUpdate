@@ -57,22 +57,6 @@
         }
       }
     </script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: {
-              primary: '#059669',
-              primary2: '#10b981',
-            },
-            fontFamily: {
-              sans: ['Satoshi', 'sans-serif'],
-            }
-          }
-        }
-      }
-    </script>
 
     <!-- Styles -->
     <style>
