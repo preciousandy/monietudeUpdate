@@ -1,0 +1,1 @@
+[22-Aug-2026 11:11:08 UTC] PHP Fatal error:  Cannot use App\Livewire\ComingSoon as ComingSoon because the name is already in use in /home/cloudnet/monietude.com/routes/web.php on line 135
