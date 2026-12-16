@@ -16,6 +16,10 @@ class OTPVerification
      */
     public function handle(Request $request, Closure $next)
     {
+        if (Session::has('impersonator_admin_id')) {
+            return $next($request);
+        }
+
         if (!Session::has('otp_verified') && !session('login_verified')) {
             // Store the intended URL in the session
             Session::put('url.intended', $request->url());

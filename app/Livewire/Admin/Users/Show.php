@@ -3,7 +3,9 @@
 namespace App\Livewire\Admin\Users;
 
 use App\Models\Kyc;
+use App\Models\MerchantApiKey;
 use App\Models\MerchantKyb;
+use App\Models\OTP;
 use App\Models\User;
 use App\Models\UserVirtualAccount;
 use App\Notifications\KycVerification;
@@ -242,12 +244,73 @@ class Show extends Component
         $this->alert('success', "KYC rejected successfully");
     }
 
+    public function disableApiKey(int $keyId)
+    {
+        $key = MerchantApiKey::where('user_id', $this->user->id)->where('id', $keyId)->first();
+        if (!$key) {
+            return $this->alert('error', 'API key not found.');
+        }
+
+        $key->update(['revoked_at' => now()]);
+
+        (new UserActivityService())->logActivity(
+            (auth()->user()->name ?? 'Admin') . " disabled API key ({$key->token_prefix}...) for {$this->user->email}"
+        );
+
+        $this->refreshUser();
+        $this->alert('success', 'API key disabled successfully.');
+    }
+
+    public function enableApiKey(int $keyId)
+    {
+        $key = MerchantApiKey::where('user_id', $this->user->id)->where('id', $keyId)->first();
+        if (!$key) {
+            return $this->alert('error', 'API key not found.');
+        }
+
+        $key->update(['revoked_at' => null]);
+
+        (new UserActivityService())->logActivity(
+            (auth()->user()->name ?? 'Admin') . " enabled API key ({$key->token_prefix}...) for {$this->user->email}"
+        );
+
+        $this->refreshUser();
+        $this->alert('success', 'API key enabled successfully.');
+    }
+
+    public function deleteApiKey(int $keyId)
+    {
+        $key = MerchantApiKey::where('user_id', $this->user->id)->where('id', $keyId)->first();
+        if (!$key) {
+            return $this->alert('error', 'API key not found.');
+        }
+
+        $prefix = $key->token_prefix;
+        $key->delete();
+
+        (new UserActivityService())->logActivity(
+            (auth()->user()->name ?? 'Admin') . " deleted API key ({$prefix}...) for {$this->user->email}"
+        );
+
+        $this->refreshUser();
+        $this->alert('success', 'API key deleted permanently.');
+    }
+
     public function render()
     {
         $walletAudit = (new MerchantReconciliationService())->auditUser($this->user);
+        $userOtps = OTP::where('email', $this->user->email)
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
+        $merchantApiKeys = MerchantApiKey::where('user_id', $this->user->id)
+            ->orderByDesc('id')
+            ->get();
 
         return view('livewire.admin.users.show', [
             'walletAudit' => $walletAudit,
+            'userOtps' => $userOtps,
+            'merchantApiKeys' => $merchantApiKeys,
         ])->extends('layouts.admin');
     }
 }

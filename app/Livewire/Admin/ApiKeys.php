@@ -3,6 +3,8 @@
 namespace App\Livewire\Admin;
 
 use App\Models\ApiKey;
+use App\Models\MerchantApiKey;
+use App\Services\UserActivityService;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
 use Livewire\Component;
 
@@ -12,6 +14,8 @@ class ApiKeys extends Component
 
     public $apiKeys = [];
     public $values = [];
+    public $merchantSearch = '';
+    public $merchantStatusFilter = 'all'; // all, active, disabled
 
     public function mount()
     {
@@ -73,8 +77,83 @@ class ApiKeys extends Component
         $this->loadApiKeys(); // Refresh the data
     }
 
+    public function disableMerchantKey(int $keyId)
+    {
+        $key = MerchantApiKey::with('user')->find($keyId);
+        if (!$key) {
+            return $this->alert('error', 'Merchant API key not found.');
+        }
+
+        $key->update(['revoked_at' => now()]);
+
+        (new UserActivityService())->logActivity(
+            (auth()->user()->name ?? 'Admin') . " disabled API key ({$key->token_prefix}...) for " . ($key->user?->email ?? 'User #' . $key->user_id)
+        );
+
+        $this->alert('success', 'Merchant API key disabled successfully.');
+    }
+
+    public function enableMerchantKey(int $keyId)
+    {
+        $key = MerchantApiKey::with('user')->find($keyId);
+        if (!$key) {
+            return $this->alert('error', 'Merchant API key not found.');
+        }
+
+        $key->update(['revoked_at' => null]);
+
+        (new UserActivityService())->logActivity(
+            (auth()->user()->name ?? 'Admin') . " enabled API key ({$key->token_prefix}...) for " . ($key->user?->email ?? 'User #' . $key->user_id)
+        );
+
+        $this->alert('success', 'Merchant API key enabled successfully.');
+    }
+
+    public function deleteMerchantKey(int $keyId)
+    {
+        $key = MerchantApiKey::with('user')->find($keyId);
+        if (!$key) {
+            return $this->alert('error', 'Merchant API key not found.');
+        }
+
+        $prefix = $key->token_prefix;
+        $email = $key->user?->email ?? 'User #' . $key->user_id;
+        $key->delete();
+
+        (new UserActivityService())->logActivity(
+            (auth()->user()->name ?? 'Admin') . " deleted API key ({$prefix}...) for {$email}"
+        );
+
+        $this->alert('success', 'Merchant API key deleted permanently.');
+    }
+
     public function render()
     {
-        return view('livewire.admin.api-keys')->extends('layouts.admin');
+        $merchantKeysQuery = MerchantApiKey::with('user')
+            ->orderByDesc('id');
+
+        if ($this->merchantStatusFilter === 'active') {
+            $merchantKeysQuery->whereNull('revoked_at');
+        } elseif ($this->merchantStatusFilter === 'disabled') {
+            $merchantKeysQuery->whereNotNull('revoked_at');
+        }
+
+        if (trim((string) $this->merchantSearch) !== '') {
+            $search = trim((string) $this->merchantSearch);
+            $merchantKeysQuery->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('token_prefix', 'like', "%{$search}%")
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhere('company_name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        return view('livewire.admin.api-keys', [
+            'merchantKeys' => $merchantKeysQuery->get(),
+        ])->extends('layouts.admin');
     }
 }

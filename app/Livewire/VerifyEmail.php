@@ -17,6 +17,12 @@ class VerifyEmail extends Component
 
     public function mount()
     {
+        // Never send OTP to the user when an admin is impersonating their account
+        if (session()->has('impersonator_admin_id')) {
+            session()->put('login_verified', true);
+            return redirect()->route('home');
+        }
+
         $otp_service = new OTPService();
 
         $response = $otp_service->generateOTP(auth()->user()->email);

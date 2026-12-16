@@ -343,6 +343,197 @@
         </div>
     @endif
 
+    {{-- USER OTP & MERCHANT API KEYS MANAGEMENT PANEL --}}
+    <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {{-- Active User OTP Card --}}
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center text-sm shrink-0">
+                        <i class="fa fa-key"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">User OTP Code</h3>
+                        <p class="text-[11px] text-slate-500">Latest verification OTP for {{ $user->email }}</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    wire:click="refreshUser"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer"
+                    title="Refresh OTP"
+                >
+                    <i class="fa fa-rotate-right mr-1"></i> Refresh
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                <span class="text-slate-500 font-medium">Email OTP Status:</span>
+                @if($user->is_otp_verified)
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-700">Verified</span>
+                @else
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 text-amber-800">Not Verified</span>
+                @endif
+            </div>
+
+            @if(isset($userOtps) && $userOtps->count() > 0)
+                <div class="space-y-2.5">
+                    @foreach($userOtps as $otpItem)
+                        @php
+                            $isExpired = $otpItem->expires_at && $otpItem->expires_at->isPast();
+                        @endphp
+                        <div class="p-3.5 rounded-xl border {{ $isExpired ? 'bg-slate-50 border-slate-200' : 'bg-emerald-50/70 border-emerald-200' }}" x-data="{ copiedOtp: false }">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="font-mono text-2xl font-black tracking-[0.25em] {{ $isExpired ? 'text-slate-400 line-through' : 'text-slate-900' }}">
+                                    {{ $otpItem->otp }}
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="navigator.clipboard.writeText('{{ $otpItem->otp }}'); copiedOtp = true; setTimeout(() => copiedOtp = false, 2000)"
+                                        class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-emerald-700 text-[11px] font-bold shadow-2xs cursor-pointer"
+                                    >
+                                        <i class="fa" :class="copiedOtp ? 'fa-check text-emerald-600' : 'fa-copy'"></i>
+                                        <span x-text="copiedOtp ? 'Copied' : 'Copy'"></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex items-center justify-between text-[11px]">
+                                @if($isExpired)
+                                    <span class="px-2 py-0.5 rounded-full font-bold uppercase text-[10px] bg-rose-100 text-rose-700">Expired</span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded-full font-bold uppercase text-[10px] bg-emerald-600 text-white">Active</span>
+                                @endif
+                                <span class="text-slate-500">
+                                    {{ $otpItem->expires_at ? ($isExpired ? 'Expired ' . $otpItem->expires_at->diffForHumans() : 'Expires ' . $otpItem->expires_at->diffForHumans()) : '' }}
+                                </span>
+                            </div>
+                            <div class="mt-1 text-[10px] text-slate-400">
+                                Generated: {{ $otpItem->created_at ? $otpItem->created_at->format('M d, Y • H:i:s') : 'N/A' }}
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="p-6 text-center rounded-xl bg-slate-50 border border-dashed border-slate-200 space-y-1">
+                    <i class="fa fa-shield-check text-xl text-slate-300"></i>
+                    <p class="text-xs font-bold text-slate-600">No Active OTP Found</p>
+                    <p class="text-[11px] text-slate-400">OTPs appear here whenever the user requests a login or verification code.</p>
+                </div>
+            @endif
+        </div>
+
+        {{-- Merchant API Keys Management Card --}}
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center text-sm shrink-0">
+                        <i class="fa fa-code"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">
+                            Merchant API Keys ({{ isset($merchantApiKeys) ? $merchantApiKeys->count() : 0 }})
+                        </h3>
+                        <p class="text-[11px] text-slate-500">Inspect, disable, re-enable, or permanently delete this merchant's gateway API keys.</p>
+                    </div>
+                </div>
+                <span class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                    Merchant ID: <strong class="text-slate-800">{{ $user->merchant_id ?? 'N/A' }}</strong>
+                </span>
+            </div>
+
+            @if(isset($merchantApiKeys) && $merchantApiKeys->count() > 0)
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="min-w-[640px] w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
+                                <th class="py-2.5 px-3.5">Name / Label</th>
+                                <th class="py-2.5 px-3.5">Key Prefix</th>
+                                <th class="py-2.5 px-3.5">Status</th>
+                                <th class="py-2.5 px-3.5">Last Used / Created</th>
+                                <th class="py-2.5 px-3.5 text-right">Admin Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach($merchantApiKeys as $apiKey)
+                                @php
+                                    $isDisabled = !is_null($apiKey->revoked_at);
+                                @endphp
+                                <tr class="{{ $isDisabled ? 'bg-rose-50/30' : 'hover:bg-slate-50' }} transition">
+                                    <td class="py-3 px-3.5">
+                                        <div class="font-bold text-slate-900">{{ $apiKey->name ?: 'Default API Key' }}</div>
+                                        <div class="text-[10px] text-slate-400 font-mono">ID #{{ $apiKey->id }}</div>
+                                    </td>
+                                    <td class="py-3 px-3.5 font-mono">
+                                        <span class="px-2 py-1 rounded-lg bg-slate-900 text-emerald-400 text-[11px] font-bold" style="background-color: #0f172a; color: #34d399;">
+                                            {{ $apiKey->token_prefix }}••••••••
+                                        </span>
+                                    </td>
+                                    <td class="py-3 px-3.5">
+                                        @if($isDisabled)
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-rose-100 text-rose-700 border border-rose-200">
+                                                <i class="fa fa-ban text-[9px]"></i> Disabled
+                                            </span>
+                                            <div class="text-[10px] text-slate-400 mt-0.5">{{ $apiKey->revoked_at->format('M d, Y H:i') }}</div>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-700 border border-emerald-200">
+                                                <i class="fa fa-check-circle text-[9px]"></i> Active
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="py-3 px-3.5 text-[11px] text-slate-500">
+                                        <div>Last used: <strong class="text-slate-700">{{ $apiKey->last_used_at ? $apiKey->last_used_at->diffForHumans() : 'Never' }}</strong></div>
+                                        <div class="text-[10px] text-slate-400">Created: {{ $apiKey->created_at ? $apiKey->created_at->format('M d, Y H:i') : 'N/A' }}</div>
+                                    </td>
+                                    <td class="py-3 px-3.5 text-right whitespace-nowrap">
+                                        <div class="inline-flex items-center justify-end gap-1.5">
+                                            @if($isDisabled)
+                                                <button
+                                                    type="button"
+                                                    wire:click="enableApiKey({{ $apiKey->id }})"
+                                                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-white transition cursor-pointer shadow-2xs"
+                                                    style="background-color: #059669; color: #ffffff;"
+                                                >
+                                                    <i class="fa fa-check mr-1"></i> Enable
+                                                </button>
+                                            @else
+                                                <button
+                                                    type="button"
+                                                    wire:click="disableApiKey({{ $apiKey->id }})"
+                                                    wire:confirm="Disable API key {{ $apiKey->token_prefix }}...? Requests using this key will immediately fail until re-enabled."
+                                                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-white transition cursor-pointer shadow-2xs"
+                                                    style="background-color: #d97706; color: #ffffff;"
+                                                >
+                                                    <i class="fa fa-ban mr-1"></i> Disable
+                                                </button>
+                                            @endif
+
+                                            <button
+                                                type="button"
+                                                wire:click="deleteApiKey({{ $apiKey->id }})"
+                                                wire:confirm="Permanently DELETE API key {{ $apiKey->token_prefix }}...? This cannot be undone."
+                                                class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-white transition cursor-pointer shadow-2xs"
+                                                style="background-color: #e11d48; color: #ffffff;"
+                                            >
+                                                <i class="fa fa-trash mr-1"></i> Delete
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="p-6 text-center rounded-xl bg-slate-50 border border-dashed border-slate-200 space-y-1">
+                    <i class="fa fa-key text-xl text-slate-300"></i>
+                    <p class="text-xs font-bold text-slate-600">No Merchant API Keys Generated Yet</p>
+                    <p class="text-[11px] text-slate-400">API keys created by this merchant from their dashboard will appear here.</p>
+                </div>
+            @endif
+        </div>
+    </div>
+
 
     <div x-data="menu" class=" mt-8">
         <div class="flex gap-2 mb-6 border-b border-slate-200 overflow-x-auto pb-1">
@@ -518,20 +709,38 @@
                 <!-- API Keys & Credentials Section -->
                 <div class="space-y-3 pt-2">
                     <h4 class="font-extrabold text-xs uppercase tracking-wider text-slate-500">Merchant API Keys</h4>
-                    @if($user->merchantApiKeys && $user->merchantApiKeys->count() > 0)
+                    @if(isset($merchantApiKeys) && $merchantApiKeys->count() > 0)
                         <div class="space-y-2">
-                            @foreach($user->merchantApiKeys as $key)
-                                <div class="p-3 bg-slate-900 text-white rounded-xl flex items-center justify-between text-xs font-mono" style="background-color: #0f172a; color: #ffffff;">
-                                    <div>
-                                        <span class="text-emerald-400 font-bold mr-2">[{{ strtoupper($key->environment ?? 'LIVE') }}]</span>
-                                        <span>Key Prefix: {{ $key->token_prefix }}...</span>
+                            @foreach($merchantApiKeys as $key)
+                                @php $isKeyDisabled = !is_null($key->revoked_at); @endphp
+                                <div class="p-3 bg-slate-900 text-white rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs font-mono" style="background-color: #0f172a; color: #ffffff;">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase" style="{{ $isKeyDisabled ? 'background-color: #9f1239; color: #ffffff;' : 'background-color: #065f46; color: #a7f3d0;' }}">
+                                            {{ $isKeyDisabled ? 'DISABLED' : 'ACTIVE' }}
+                                        </span>
+                                        <span class="font-sans font-bold text-slate-200">{{ $key->name ?: 'Default Key' }}</span>
+                                        <span class="text-emerald-400">{{ $key->token_prefix }}••••••••</span>
+                                        <span class="text-[10px] text-slate-400">Created: {{ $key->created_at->format('M d, Y') }}</span>
                                     </div>
-                                    <span class="text-[10px] text-slate-400">Created: {{ $key->created_at->format('M d, Y') }}</span>
+                                    <div class="flex items-center gap-1.5 font-sans">
+                                        @if($isKeyDisabled)
+                                            <button type="button" wire:click="enableApiKey({{ $key->id }})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white cursor-pointer" style="background-color: #059669;">
+                                                Enable
+                                            </button>
+                                        @else
+                                            <button type="button" wire:click="disableApiKey({{ $key->id }})" wire:confirm="Disable this API key?" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white cursor-pointer" style="background-color: #d97706;">
+                                                Disable
+                                            </button>
+                                        @endif
+                                        <button type="button" wire:click="deleteApiKey({{ $key->id }})" wire:confirm="Permanently delete this API key?" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white cursor-pointer" style="background-color: #e11d48;">
+                                            Delete
+                                        </button>
+                                    </div>
                                 </div>
                             @endforeach
                         </div>
                     @else
-                        <p class="text-xs text-slate-500">No merchant API keys generated yet. (API keys will be created automatically upon KYC approval).</p>
+                        <p class="text-xs text-slate-500">No merchant API keys generated yet.</p>
                     @endif
                 </div>
             @else

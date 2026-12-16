@@ -16,27 +16,38 @@
                 </div>
             </div>
 
-            <div class="w-full lg:max-w-xl bg-slate-50/80 border border-slate-200/70 rounded-2xl p-4">
-                <x-input-label value="Default Webhook Endpoint URL" class="text-xs font-bold text-slate-600 uppercase tracking-wider" />
-                <div class="mt-1.5 flex flex-col sm:flex-row gap-2.5">
-                    <div class="flex-1">
-                        <x-text-input
+            <form wire:submit.prevent="saveWebhookUrl" class="w-full lg:max-w-xl bg-slate-50/80 border border-slate-200/70 rounded-2xl p-4 space-y-2.5">
+                <label for="merchant_webhook_url" class="block text-xs font-extrabold text-slate-600 uppercase tracking-wider">
+                    Default Webhook Endpoint URL
+                </label>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <div class="relative flex-1 min-w-0">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+                            <span class="fa fa-link text-xs"></span>
+                        </span>
+                        <input
+                            id="merchant_webhook_url"
                             wire:model.defer="merchant_webhook_url"
                             type="url"
                             placeholder="https://yourapp.com/webhooks/payments"
-                            class="w-full !rounded-xl !border-slate-200 !bg-white font-mono text-xs sm:text-sm"
+                            class="block w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
                         />
                     </div>
-                    <x-primary-button type="button" wire:click="saveWebhookUrl" class="!rounded-xl !px-5 !py-2.5 font-extrabold text-xs sm:text-sm justify-center shrink-0">
-                        <span class="fa fa-floppy-disk mr-2"></span>
-                        Save Endpoint
-                    </x-primary-button>
+                    <button
+                        type="submit"
+                        wire:loading.attr="disabled"
+                        class="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-white shadow-sm hover:opacity-95 transition cursor-pointer"
+                        style="background-color: #059669; color: #ffffff;"
+                    >
+                        <span class="fa fa-floppy-disk"></span>
+                        <span>Save Endpoint</span>
+                    </button>
                 </div>
-                <x-input-error :messages="$errors->get('merchant_webhook_url')" class="mt-1.5" />
-                <p class="mt-2 text-[11px] text-slate-500">
+                <x-input-error :messages="$errors->get('merchant_webhook_url')" class="mt-1" />
+                <p class="text-[11px] text-slate-500">
                     Receives <code class="font-mono text-slate-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">payment.success</code> and <code class="font-mono text-slate-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">virtual_account.funding.success</code> events.
                 </p>
-            </div>
+            </form>
         </div>
     </div>
 

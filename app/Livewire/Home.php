@@ -17,15 +17,15 @@ class Home extends Component
     {
         $user = auth()->user();
 
-        if (!$user->is_otp_verified) {
-            return $this->flash('error', 'Please verify your email address to continue', [], route('verification'));
+        if (!session()->has('impersonator_admin_id')) {
+            if (!$user->is_otp_verified) {
+                return $this->flash('error', 'Please verify your email address to continue', [], route('verification'));
+            }
+
+            if (is_null($user->pin)) {
+                return $this->flash('error', 'Please create a transaction pin to continue', [], route('onboarding'));
+            }
         }
-
-
-        if (is_null($user->pin)) {
-            return $this->flash('error', 'Please create a transaction pin to continue', [], route('onboarding'));
-        }
-
 
         $this->showBalance = session('showBalance', true);
     }

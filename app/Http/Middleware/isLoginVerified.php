@@ -18,6 +18,10 @@ class isLoginVerified
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if (Session::has('impersonator_admin_id')) {
+            return $next($request);
+        }
+
         if (auth()->check() &&  !Session::has('login_verified') && config('app.env') != 'local') {
 
             // Redirect to OTP verification page

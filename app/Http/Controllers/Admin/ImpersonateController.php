@@ -16,6 +16,10 @@ class ImpersonateController extends Controller
             session()->put('impersonator_admin_id', Auth::id());
         }
 
+        // Mark login & OTP as verified for admin impersonation so no OTP is ever sent to the user
+        session()->put('login_verified', true);
+        session()->put('otp_verified', true);
+
         Auth::login($targetUser);
 
         return redirect()->route('home')->with('success', 'Logged in as ' . $targetUser->name);

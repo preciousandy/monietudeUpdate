@@ -18,6 +18,10 @@ class IsKycVerified
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if (session()->has('impersonator_admin_id')) {
+            return $next($request);
+        }
+
         // if user don't have kyc at all
         if ($request->user()->kyc_status === Kyc::STATUS_UNVERIFIED && !$request->user()->hasRole('admin')) {
             return $this->flash('error', 'Please complete your KYC verification', [], route('onboarding'));
