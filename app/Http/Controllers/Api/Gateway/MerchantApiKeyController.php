@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\MerchantApiKey;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class MerchantApiKeyController extends Controller
@@ -38,12 +40,24 @@ class MerchantApiKeyController extends Controller
         $plain = 'mk_' . Str::random(48);
         $hash = hash('sha256', $plain);
 
-        $key = MerchantApiKey::create([
+        MerchantApiKey::ensureTokenColumn();
+
+        $payload = [
             'user_id' => $request->user()->id,
             'name' => $validated['name'] ?? null,
             'token_prefix' => substr($plain, 0, 12),
             'token_hash' => $hash,
-        ]);
+        ];
+
+        try {
+            if (Schema::hasColumn('merchant_api_keys', 'token_encrypted')) {
+                $payload['token_encrypted'] = Crypt::encryptString($plain);
+            }
+        } catch (\Throwable $e) {
+            // fallback
+        }
+
+        $key = MerchantApiKey::create($payload);
 
         return $this->success([
             'id' => $key->id,

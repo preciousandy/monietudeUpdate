@@ -92,12 +92,13 @@
         </div>
 
         <div class="overflow-x-auto rounded-xl border border-slate-200">
-            <table class="min-w-[820px] w-full text-left border-collapse text-xs">
+            <table class="min-w-[960px] w-full text-left border-collapse text-xs">
                 <thead>
                     <tr class="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                         <th class="py-3 px-4">Merchant</th>
                         <th class="py-3 px-4">Key Label</th>
-                        <th class="py-3 px-4">Key Prefix</th>
+                        <th class="py-3 px-4">API Key</th>
+                        <th class="py-3 px-4">Webhook URL</th>
                         <th class="py-3 px-4">Status</th>
                         <th class="py-3 px-4">Last Used / Created</th>
                         <th class="py-3 px-4 text-right">Actions</th>
@@ -105,8 +106,12 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($merchantKeys as $mKey)
-                        @php $isDisabled = !is_null($mKey->revoked_at); @endphp
-                        <tr class="{{ $isDisabled ? 'bg-rose-50/30' : 'hover:bg-slate-50' }} transition">
+                        @php
+                            $isDisabled = !is_null($mKey->revoked_at);
+                            $plainToken = $mKey->plain_token;
+                            $webhookUrl = $mKey->user?->merchant_webhook_url;
+                        @endphp
+                        <tr class="{{ $isDisabled ? 'bg-rose-50/30' : 'hover:bg-slate-50' }} transition" x-data="{ revealKey: false, copiedKey: false, copiedWh: false }">
                             <td class="py-3 px-4">
                                 @if($mKey->user)
                                     <a href="{{ route('admin.users.show', $mKey->user->hash_id ?? $mKey->user->id) }}" class="font-bold text-slate-900 hover:text-emerald-700 hover:underline">
@@ -121,9 +126,42 @@
                                 {{ $mKey->name ?: 'Default API Key' }}
                             </td>
                             <td class="py-3 px-4 font-mono">
-                                <span class="px-2 py-1 rounded-lg text-[11px] font-bold" style="background-color: #0f172a; color: #34d399;">
-                                    {{ $mKey->token_prefix }}••••••••
-                                </span>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2 py-1 rounded-lg text-[11px] font-bold break-all" style="background-color: #0f172a; color: #34d399;">
+                                        @if($plainToken)
+                                            <span x-show="!revealKey">{{ $mKey->token_prefix }}••••••••</span>
+                                            <span x-show="revealKey" x-cloak>{{ $plainToken }}</span>
+                                        @else
+                                            {{ $mKey->token_prefix }}••••••••
+                                        @endif
+                                    </span>
+                                    @if($plainToken)
+                                        <button type="button" @click="revealKey = !revealKey" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-sans font-bold cursor-pointer" title="Reveal/Hide">
+                                            <i class="fa" :class="revealKey ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                        </button>
+                                        <button type="button" @click="navigator.clipboard.writeText('{{ $plainToken }}'); copiedKey = true; setTimeout(() => copiedKey = false, 2000)" class="px-2 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-sans font-extrabold cursor-pointer">
+                                            <i class="fa" :class="copiedKey ? 'fa-check' : 'fa-copy'"></i>
+                                            <span x-text="copiedKey ? 'Copied!' : 'Copy'"></span>
+                                        </button>
+                                    @else
+                                        <button type="button" @click="navigator.clipboard.writeText('{{ $mKey->token_prefix }}'); copiedKey = true; setTimeout(() => copiedKey = false, 2000)" class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-[10px] font-sans font-bold cursor-pointer" title="Legacy key only stored hash">
+                                            <i class="fa" :class="copiedKey ? 'fa-check text-emerald-600' : 'fa-copy'"></i>
+                                            <span x-text="copiedKey ? 'Copied' : 'Prefix'"></span>
+                                        </button>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="py-3 px-4">
+                                @if(!empty($webhookUrl))
+                                    <div class="flex items-center gap-1.5 max-w-[240px]">
+                                        <span class="font-mono text-[11px] text-slate-700 truncate" title="{{ $webhookUrl }}">{{ $webhookUrl }}</span>
+                                        <button type="button" @click="navigator.clipboard.writeText('{{ $webhookUrl }}'); copiedWh = true; setTimeout(() => copiedWh = false, 2000)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] shrink-0 cursor-pointer" title="Copy Webhook URL">
+                                            <i class="fa" :class="copiedWh ? 'fa-check text-emerald-600' : 'fa-copy'"></i>
+                                        </button>
+                                    </div>
+                                @else
+                                    <span class="text-slate-400 text-[11px] italic">Not set</span>
+                                @endif
                             </td>
                             <td class="py-3 px-4">
                                 @if($isDisabled)
@@ -177,7 +215,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-slate-400 text-xs">
+                            <td colspan="7" class="py-8 text-center text-slate-400 text-xs">
                                 No merchant API keys found.
                             </td>
                         </tr>

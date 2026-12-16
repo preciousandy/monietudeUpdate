@@ -423,7 +423,7 @@
             @endif
         </div>
 
-        {{-- Merchant API Keys Management Card --}}
+        {{-- Merchant API Keys & Webhook URL Management Card --}}
         <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div class="flex items-center gap-2.5">
@@ -432,23 +432,92 @@
                     </div>
                     <div>
                         <h3 class="text-sm font-black text-slate-900">
-                            Merchant API Keys ({{ isset($merchantApiKeys) ? $merchantApiKeys->count() : 0 }})
+                            Merchant API Keys &amp; Webhook URL ({{ isset($merchantApiKeys) ? $merchantApiKeys->count() : 0 }})
                         </h3>
-                        <p class="text-[11px] text-slate-500">Inspect, disable, re-enable, or permanently delete this merchant's gateway API keys.</p>
+                        <p class="text-[11px] text-slate-500">View webhook URL, copy full API keys, disable, re-enable, or delete keys.</p>
                     </div>
                 </div>
-                <span class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
-                    Merchant ID: <strong class="text-slate-800">{{ $user->merchant_id ?? 'N/A' }}</strong>
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        Merchant ID: <strong class="text-slate-800">{{ $user->merchant_id ?? 'N/A' }}</strong>
+                    </span>
+                    <button
+                        type="button"
+                        wire:click="generateApiKeyForUser"
+                        wire:confirm="Generate a new API key for {{ $user->email }}?"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold text-white transition cursor-pointer shadow-2xs"
+                        style="background-color: #059669; color: #ffffff;"
+                    >
+                        <i class="fa fa-plus mr-1"></i> Generate Key
+                    </button>
+                </div>
+            </div>
+
+            {{-- Merchant Webhook URL Box --}}
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2" x-data="{ editingWebhook: false, copiedWebhook: false }">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <i class="fa fa-plug text-emerald-600"></i>
+                        <span>Merchant Webhook Endpoint URL</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        @if(!empty($user->merchant_webhook_url))
+                            <button
+                                type="button"
+                                @click="navigator.clipboard.writeText('{{ $user->merchant_webhook_url }}'); copiedWebhook = true; setTimeout(() => copiedWebhook = false, 2000)"
+                                class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-emerald-700 text-[11px] font-bold shadow-2xs cursor-pointer"
+                            >
+                                <i class="fa" :class="copiedWebhook ? 'fa-check text-emerald-600' : 'fa-copy'"></i>
+                                <span x-text="copiedWebhook ? 'Copied' : 'Copy URL'"></span>
+                            </button>
+                        @endif
+                        <button
+                            type="button"
+                            @click="editingWebhook = !editingWebhook"
+                            class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-indigo-700 text-[11px] font-bold shadow-2xs cursor-pointer"
+                        >
+                            <i class="fa fa-pen text-[10px] mr-1"></i>
+                            <span x-text="editingWebhook ? 'Cancel' : 'Edit URL'"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div x-show="!editingWebhook">
+                    @if(!empty($user->merchant_webhook_url))
+                        <div class="font-mono text-xs text-slate-900 bg-white px-3 py-2 rounded-lg border border-slate-200 break-all">
+                            {{ $user->merchant_webhook_url }}
+                        </div>
+                    @else
+                        <div class="text-xs text-slate-400 italic">No webhook URL configured yet by this merchant.</div>
+                    @endif
+                </div>
+
+                <form x-show="editingWebhook" x-cloak wire:submit.prevent="saveMerchantWebhookUrl" class="flex flex-col sm:flex-row gap-2 pt-1">
+                    <input
+                        type="url"
+                        wire:model.defer="merchantWebhookUrl"
+                        placeholder="https://merchant-site.com/webhooks/payments"
+                        class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <button
+                        type="submit"
+                        @click="editingWebhook = false"
+                        class="px-4 py-2 rounded-lg text-xs font-extrabold text-white cursor-pointer shrink-0"
+                        style="background-color: #059669; color: #ffffff;"
+                    >
+                        Save URL
+                    </button>
+                </form>
+                <x-input-error :messages="$errors->get('merchantWebhookUrl')" class="mt-1" />
             </div>
 
             @if(isset($merchantApiKeys) && $merchantApiKeys->count() > 0)
                 <div class="overflow-x-auto rounded-xl border border-slate-200">
-                    <table class="min-w-[640px] w-full text-left border-collapse text-xs">
+                    <table class="min-w-[680px] w-full text-left border-collapse text-xs">
                         <thead>
                             <tr class="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
                                 <th class="py-2.5 px-3.5">Name / Label</th>
-                                <th class="py-2.5 px-3.5">Key Prefix</th>
+                                <th class="py-2.5 px-3.5">API Key</th>
                                 <th class="py-2.5 px-3.5">Status</th>
                                 <th class="py-2.5 px-3.5">Last Used / Created</th>
                                 <th class="py-2.5 px-3.5 text-right">Admin Actions</th>
@@ -458,16 +527,57 @@
                             @foreach($merchantApiKeys as $apiKey)
                                 @php
                                     $isDisabled = !is_null($apiKey->revoked_at);
+                                    $plainToken = $apiKey->plain_token;
                                 @endphp
-                                <tr class="{{ $isDisabled ? 'bg-rose-50/30' : 'hover:bg-slate-50' }} transition">
+                                <tr class="{{ $isDisabled ? 'bg-rose-50/30' : 'hover:bg-slate-50' }} transition" x-data="{ revealKey: false, copiedKey: false }">
                                     <td class="py-3 px-3.5">
                                         <div class="font-bold text-slate-900">{{ $apiKey->name ?: 'Default API Key' }}</div>
                                         <div class="text-[10px] text-slate-400 font-mono">ID #{{ $apiKey->id }}</div>
                                     </td>
                                     <td class="py-3 px-3.5 font-mono">
-                                        <span class="px-2 py-1 rounded-lg bg-slate-900 text-emerald-400 text-[11px] font-bold" style="background-color: #0f172a; color: #34d399;">
-                                            {{ $apiKey->token_prefix }}••••••••
-                                        </span>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="px-2 py-1 rounded-lg text-[11px] font-bold break-all" style="background-color: #0f172a; color: #34d399;">
+                                                @if($plainToken)
+                                                    <span x-show="!revealKey">{{ $apiKey->token_prefix }}••••••••••••</span>
+                                                    <span x-show="revealKey" x-cloak>{{ $plainToken }}</span>
+                                                @else
+                                                    {{ $apiKey->token_prefix }}••••••••
+                                                @endif
+                                            </span>
+
+                                            @if($plainToken)
+                                                <button
+                                                    type="button"
+                                                    @click="revealKey = !revealKey"
+                                                    class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-sans font-bold cursor-pointer"
+                                                    title="Reveal or hide full API key"
+                                                >
+                                                    <i class="fa" :class="revealKey ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    @click="navigator.clipboard.writeText('{{ $plainToken }}'); copiedKey = true; setTimeout(() => copiedKey = false, 2000)"
+                                                    class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-[10px] font-sans font-extrabold cursor-pointer"
+                                                    title="Copy full API key"
+                                                >
+                                                    <i class="fa" :class="copiedKey ? 'fa-check' : 'fa-copy'"></i>
+                                                    <span x-text="copiedKey ? 'Copied!' : 'Copy Key'"></span>
+                                                </button>
+                                            @else
+                                                <button
+                                                    type="button"
+                                                    @click="navigator.clipboard.writeText('{{ $apiKey->token_prefix }}'); copiedKey = true; setTimeout(() => copiedKey = false, 2000)"
+                                                    class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-sans font-bold cursor-pointer"
+                                                    title="Legacy key only stored hash; click Generate Key above for a full copyable key"
+                                                >
+                                                    <i class="fa" :class="copiedKey ? 'fa-check text-emerald-600' : 'fa-copy'"></i>
+                                                    <span x-text="copiedKey ? 'Copied' : 'Prefix'"></span>
+                                                </button>
+                                            @endif
+                                        </div>
+                                        @if(!$plainToken)
+                                            <div class="text-[10px] font-sans text-slate-400 mt-0.5">Legacy hashed key (generate new key for full copy)</div>
+                                        @endif
                                     </td>
                                     <td class="py-3 px-3.5">
                                         @if($isDisabled)

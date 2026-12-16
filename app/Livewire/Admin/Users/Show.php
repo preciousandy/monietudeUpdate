@@ -13,7 +13,10 @@ use App\Services\HashIdService;
 use App\Services\MerchantReconciliationService;
 use App\Services\UserActivityService;
 use App\Services\UserService;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
 use Livewire\Component;
 
@@ -26,6 +29,8 @@ class Show extends Component
     public $userBalance;
     public $rejectReason;
     public $incompleteComment;
+    public $merchantWebhookUrl = '';
+    public $newApiKeyName = '';
 
     protected $listeners = ['userUpdated' => 'refreshUser'];
 
@@ -35,6 +40,7 @@ class Show extends Component
         $this->user->load(['merchantKyb', 'merchantApiKeys', 'bankAccounts']);
         $this->userBalance = $this->user->wallet_balance;
         $this->incompleteComment = (string) ($this->user->merchantKyb?->admin_comment ?? '');
+        $this->merchantWebhookUrl = (string) ($this->user->merchant_webhook_url ?? '');
         $this->transactions = $this->user->transactions()->latest()->get();
     }
 
@@ -42,6 +48,7 @@ class Show extends Component
     {
         $this->user = $this->user->fresh(['merchantKyb', 'merchantApiKeys', 'bankAccounts']);
         $this->userBalance = $this->user->wallet_balance;
+        $this->merchantWebhookUrl = (string) ($this->user->merchant_webhook_url ?? '');
     }
 
     public function updateBalance()
@@ -242,6 +249,61 @@ class Show extends Component
 
         $this->refreshUser();
         $this->alert('success', "KYC rejected successfully");
+    }
+
+    public function saveMerchantWebhookUrl()
+    {
+        $validated = $this->validate([
+            'merchantWebhookUrl' => 'nullable|url|max:500',
+        ]);
+
+        $this->user->update([
+            'merchant_webhook_url' => $validated['merchantWebhookUrl'] ?: null,
+        ]);
+
+        (new UserActivityService())->logActivity(
+            (auth()->user()->name ?? 'Admin') . " updated webhook URL for {$this->user->email} to " . ($validated['merchantWebhookUrl'] ?: 'none')
+        );
+
+        $this->refreshUser();
+        $this->alert('success', 'Merchant webhook URL updated successfully.');
+    }
+
+    public function generateApiKeyForUser()
+    {
+        $this->validate([
+            'newApiKeyName' => 'nullable|string|max:100',
+        ]);
+
+        MerchantApiKey::ensureTokenColumn();
+
+        $plain = 'mk_' . Str::random(48);
+        $hash = hash('sha256', $plain);
+
+        $payload = [
+            'user_id' => $this->user->id,
+            'name' => trim((string) $this->newApiKeyName) ?: 'Admin Generated Key',
+            'token_prefix' => substr($plain, 0, 12),
+            'token_hash' => $hash,
+        ];
+
+        try {
+            if (Schema::hasColumn('merchant_api_keys', 'token_encrypted')) {
+                $payload['token_encrypted'] = Crypt::encryptString($plain);
+            }
+        } catch (\Throwable $e) {
+            // fallback
+        }
+
+        MerchantApiKey::create($payload);
+
+        (new UserActivityService())->logActivity(
+            (auth()->user()->name ?? 'Admin') . " generated a new API key ({$payload['token_prefix']}...) for {$this->user->email}"
+        );
+
+        $this->newApiKeyName = '';
+        $this->refreshUser();
+        $this->alert('success', 'New API key generated and ready to copy.');
     }
 
     public function disableApiKey(int $keyId)
