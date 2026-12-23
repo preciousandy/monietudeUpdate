@@ -24,6 +24,17 @@
         </a>
     </li>
 
+    <li class="w-full">
+        <a href="{{route('admin.income-log')}}" @class([
+            'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
+            'bg-emerald-500/10 text-emerald-400 font-semibold border-r-4 border-emerald-500 shadow-sm' => request()->routeIs('admin.income-log'),
+            'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60' => !request()->routeIs('admin.income-log'),
+        ])>
+            <span class="fa fa-sack-dollar text-base w-5 text-center"></span>
+            <span>Income Log</span>
+        </a>
+    </li>
+
     @can('view_users')
     <li class="w-full">
         <a href="{{route('admin.users.index')}}" @class([

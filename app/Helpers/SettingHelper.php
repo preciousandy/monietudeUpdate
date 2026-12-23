@@ -67,6 +67,14 @@ class SettingHelper
   const FEATURE_DYNAMIC_CHECKOUT = 'feature_dynamic_checkout';
   const FEATURE_CARD_PAYMENT = 'feature_card_payment';
   const FEATURE_USSD_PAYMENT = 'feature_ussd_payment';
+  const PALMPAY_VA_PERCENTAGE_FEE = 'palmpay_va_percentage_fee';
+  const PALMPAY_VA_FIXED_FEE = 'palmpay_va_fixed_fee';
+  const PALMPAY_VA_FEE_CAP = 'palmpay_va_fee_cap';
+  const PALMPAY_CARD_PERCENTAGE_FEE = 'palmpay_card_percentage_fee';
+  const PALMPAY_CARD_FIXED_FEE = 'palmpay_card_fixed_fee';
+  const PALMPAY_CARD_FEE_CAP = 'palmpay_card_fee_cap';
+  const PALMPAY_PAYOUT_FIXED_FEE = 'palmpay_payout_fixed_fee';
+  const PALMPAY_PAYOUT_PERCENTAGE_FEE = 'palmpay_payout_percentage_fee';
 
   const RELOADLY_ACCESS_TOKEN = 'reload_access_token';
 

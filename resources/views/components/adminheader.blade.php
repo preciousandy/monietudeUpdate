@@ -9,6 +9,9 @@
     } elseif (request()->routeIs('admin.cash-flow')) {
         $pageTitle = 'Cash Flow & Settlements';
         $pageIcon = 'fa-scale-balanced';
+    } elseif (request()->routeIs('admin.income-log')) {
+        $pageTitle = 'Income Log';
+        $pageIcon = 'fa-sack-dollar';
     } elseif (request()->routeIs('admin.users.*')) {
         $pageTitle = 'User Management';
         $pageIcon = 'fa-users';

@@ -52,6 +52,14 @@
                 </div>
                 <div class=" mt-2">
                     <h5 class=" font-medium ">
+                        Email:
+                    </h5>
+                    <a href="mailto:monietude@gmail.com" class="hover:underline">
+                        monietude@gmail.com
+                    </a>
+                </div>
+                <div class=" mt-2">
+                    <h5 class=" font-medium ">
                         Location:
                     </h5>
                     <span>

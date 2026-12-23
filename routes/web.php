@@ -448,6 +448,7 @@ Route::get('admin/login', Login::class)->name('admin.login');
 Route::group(['prefix' => 'admin', 'middleware' => ['auth']], function () {
     Route::get('/dashboard', Dashboard::class)->name('admin.dashboard');
     Route::get('/cash-flow', \App\Livewire\Admin\CashFlowReconciliation::class)->name('admin.cash-flow');
+    Route::get('/income-log', \App\Livewire\Admin\IncomeLog::class)->name('admin.income-log');
     Route::get('/emails', \App\Livewire\Admin\EmailCenter::class)->name('admin.emails');
     Route::get('/users', Users::class)->name('admin.users.index')->middleware('permission:view_users');
     Route::get('/users/{hash_id}', UsersShow::class)->name('admin.users.show')->middleware('permission:view_users');
