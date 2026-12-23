@@ -159,31 +159,74 @@
                 </button>
             </div>
 
-            {{-- PalmPay Live Balance Reference --}}
-            <div class="bg-slate-900 text-white rounded-xl p-4 relative overflow-hidden" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">PalmPay Business Available</span>
-                    <span class="text-[10px] bg-emerald-500/20 text-emerald-400 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">Live Master</span>
+            {{-- PalmPay Live Balance Reference (Settled + Non-Settled = Total) --}}
+            <div class="bg-slate-900 text-white rounded-xl p-4 relative overflow-hidden space-y-3" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Total Amount on PalmPay</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border {{ $palmpayBalanceSource === 'palmpay_api' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border-amber-500/30' }}">
+                            {{ $palmpayBalanceSource === 'palmpay_api' ? 'Live API' : 'Saved / Fallback' }}
+                        </span>
+                        <button type="button" wire:click="refreshPalmpayBalance" class="text-[10px] bg-white/10 hover:bg-white/20 text-white font-bold px-2 py-0.5 rounded-full transition cursor-pointer" title="Sync live balance from PalmPay">
+                            <i class="fa fa-rotate-right" wire:loading.class="fa-spin" wire:target="refreshPalmpayBalance"></i> Sync
+                        </button>
+                    </div>
                 </div>
+
                 @if($isEditingPalmpayBalance)
-                    <div class="mt-2 flex items-center gap-2">
-                        <div class="relative flex-1">
-                            <span class="absolute left-3 top-2 text-slate-400 text-xs font-bold">₦</span>
-                            <input type="text" wire:model="inputPalmpayBalance" class="w-full bg-slate-800 text-white text-sm font-bold pl-7 pr-3 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="e.g. 15485.80">
+                    <div class="space-y-2.5 pt-1">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">PalmPay Merchant ID (for Live API Sync)</label>
+                            <input type="text" wire:model="inputPalmpayMerchantId" class="w-full bg-slate-800 text-white text-xs font-mono px-3 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Optional: Your PalmPay Merchant ID">
                         </div>
-                        <button type="button" wire:click="savePalmpayBalance" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs rounded-lg transition">
-                            Save
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-emerald-300 mb-0.5">Settled Balance (₦)</label>
+                                <input type="text" wire:model="inputPalmpayBalance" class="w-full bg-slate-800 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="0.00">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-amber-300 mb-0.5">Non-Settled (₦)</label>
+                                <input type="text" wire:model="inputPalmpayUnsettled" class="w-full bg-slate-800 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" placeholder="0.00">
+                            </div>
+                        </div>
+                        <button type="button" wire:click="savePalmpayBalance" class="w-full px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs rounded-lg transition cursor-pointer">
+                            Save &amp; Sync PalmPay
                         </button>
                     </div>
                 @else
-                    <div class="mt-1 text-2xl font-black text-emerald-400 tracking-tight">
-                        ₦{{ number_format($palmpayLiveBalance, 2) }}
+                    <div>
+                        <div class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                            ₦{{ number_format($palmpayTotalBalance, 2) }}
+                        </div>
+                        <div class="mt-2.5 grid grid-cols-2 gap-2">
+                            <div class="rounded-lg bg-emerald-500/15 border border-emerald-500/30 p-2">
+                                <div class="text-[10px] font-bold uppercase text-emerald-300">Settled (Available)</div>
+                                <div class="text-sm font-black text-emerald-400 mt-0.5">₦{{ number_format($palmpayLiveBalance, 2) }}</div>
+                            </div>
+                            <div class="rounded-lg bg-amber-500/15 border border-amber-500/30 p-2">
+                                <div class="text-[10px] font-bold uppercase text-amber-300">Non-Settled</div>
+                                <div class="text-sm font-black text-amber-400 mt-0.5">₦{{ number_format($palmpayUnsettledBalance, 2) }}</div>
+                            </div>
+                        </div>
+                        @if($palmpayFrozenBalance > 0)
+                            <div class="mt-1.5 text-[10px] text-rose-300 font-bold">
+                                Frozen on PalmPay: ₦{{ number_format($palmpayFrozenBalance, 2) }}
+                            </div>
+                        @endif
+                        @if($palmpaySyncedAt)
+                            <div class="mt-1.5 text-[10px] text-slate-400">Last synced: {{ $palmpaySyncedAt }}</div>
+                        @elseif($palmpayBalanceError)
+                            <div class="mt-1.5 text-[10px] text-amber-300/90 leading-snug" title="{{ $palmpayBalanceError }}">
+                                <i class="fa fa-circle-info mr-1"></i> API note: {{ \Illuminate\Support\Str::limit($palmpayBalanceError, 85) }}
+                            </div>
+                        @endif
                     </div>
                 @endif
-                <div class="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
-                    <span>Reconciliation with Liabilities:</span>
+
+                <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Total PalmPay vs Liabilities:</span>
                     <strong class="{{ $palmpaySurplus >= 0 ? 'text-emerald-400' : 'text-amber-400' }}">
-                        {{ $palmpaySurplus >= 0 ? '+₦' . number_format($palmpaySurplus, 2) . ' Surplus' : '-₦' . number_format(abs($palmpaySurplus), 2) . ' Pending Inflow' }}
+                        {{ $palmpaySurplus >= 0 ? '+₦' . number_format($palmpaySurplus, 2) . ' Surplus' : '-₦' . number_format(abs($palmpaySurplus), 2) . ' Shortfall' }}
                     </strong>
                 </div>
             </div>

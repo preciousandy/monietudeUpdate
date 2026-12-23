@@ -18,6 +18,7 @@ use App\Models\SellFxOrder;
 use App\Models\User;
 use App\Models\UserTransaction;
 use App\Services\MerchantReconciliationService;
+use App\Services\PalmPayService;
 use Carbon\Carbon;
 use Livewire\Component;
 
@@ -485,13 +486,20 @@ class Dashboard extends Component
         $this->filteredMonthFailedVolume = $failedGatewayVol + $failedInternalVol;
     }
 
+    public function refreshPalmpayBalance()
+    {
+        (new PalmPayService())->queryMerchantBalance(null, true);
+    }
+
     public function render()
     {
         $audit = (new MerchantReconciliationService())->auditAllMerchants(null, 'flagged');
+        $palmpayBalance = (new PalmPayService())->queryMerchantBalance();
 
         return view('livewire.admin.dashboard', [
             'leakageAuditSummary' => $audit['summary'],
             'flaggedMerchantsPreview' => $audit['rows']->take(5),
+            'palmpayBalance' => $palmpayBalance,
         ])->extends('layouts.admin');
     }
 }

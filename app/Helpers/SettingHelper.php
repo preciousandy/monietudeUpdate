@@ -75,6 +75,9 @@ class SettingHelper
   const PALMPAY_CARD_FEE_CAP = 'palmpay_card_fee_cap';
   const PALMPAY_PAYOUT_FIXED_FEE = 'palmpay_payout_fixed_fee';
   const PALMPAY_PAYOUT_PERCENTAGE_FEE = 'palmpay_payout_percentage_fee';
+  const PALMPAY_MERCHANT_ID = 'palmpay_merchant_id';
+  const PALMPAY_MANUAL_SETTLED_BALANCE = 'palmpay_manual_settled_balance';
+  const PALMPAY_MANUAL_UNSETTLED_BALANCE = 'palmpay_manual_unsettled_balance';
 
   const RELOADLY_ACCESS_TOKEN = 'reload_access_token';
 

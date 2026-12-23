@@ -181,6 +181,51 @@
         </div>
     @endif
 
+    {{-- PALMPAY LIVE ACCOUNT BALANCE (TOTAL, SETTLED & NON-SETTLED) --}}
+    @if(!empty($palmpayBalance))
+        <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-md" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff;">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-700/80">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-black uppercase tracking-wider text-emerald-300">
+                        <i class="fa fa-building-columns mr-1"></i> Total Amount on PalmPay (Settled &amp; Non-Settled)
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {{ ($palmpayBalance['source'] ?? '') === 'palmpay_api' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border-amber-500/30' }}">
+                        {{ ($palmpayBalance['source'] ?? '') === 'palmpay_api' ? 'Live PalmPay API' : 'Saved / Fallback' }}
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    @if(!empty($palmpayBalance['synced_at']))
+                        <span class="text-[11px] text-slate-400">Synced: {{ $palmpayBalance['synced_at'] }}</span>
+                    @endif
+                    <button type="button" wire:click="refreshPalmpayBalance" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] transition cursor-pointer">
+                        <i class="fa fa-rotate-right mr-1" wire:loading.class="fa-spin" wire:target="refreshPalmpayBalance"></i> Sync Live
+                    </button>
+                    <a href="{{ route('admin.cash-flow') }}" class="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-[11px] transition">
+                        Manage →
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                <div class="rounded-xl bg-black/25 border border-slate-700 p-3.5">
+                    <div class="text-[11px] font-bold uppercase text-slate-400">Total PalmPay Balance</div>
+                    <div class="text-2xl font-black text-white mt-0.5">₦{{ number_format($palmpayBalance['total_balance'] ?? 0, 2) }}</div>
+                    <div class="text-[10px] text-slate-400 mt-1">Settled + Non-Settled combined</div>
+                </div>
+                <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5">
+                    <div class="text-[11px] font-bold uppercase text-emerald-300">Settled Balance (Available)</div>
+                    <div class="text-2xl font-black text-emerald-400 mt-0.5">₦{{ number_format($palmpayBalance['settled_balance'] ?? 0, 2) }}</div>
+                    <div class="text-[10px] text-emerald-200/80 mt-1">Available for bank payouts</div>
+                </div>
+                <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5">
+                    <div class="text-[11px] font-bold uppercase text-amber-300">Non-Settled Balance</div>
+                    <div class="text-2xl font-black text-amber-400 mt-0.5">₦{{ number_format($palmpayBalance['unsettled_balance'] ?? 0, 2) }}</div>
+                    <div class="text-[10px] text-amber-200/80 mt-1">Awaiting PalmPay settlement</div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- 4 KPI SUMMARY CARDS --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {{-- Card 1: Total Charge We Took --}}

@@ -532,4 +532,159 @@ class PalmPayService
         return $json;
     }
 
+    /**
+     * Query live PalmPay merchant account balance (Available/Settled, Unsettled/Non-Settled, Frozen, and Total).
+     * Endpoint: POST /api/v2/merchant/manage/account/queryBalance
+     *
+     * @return array{
+     *     status: string,
+     *     source: string,
+     *     settled_balance: float,
+     *     available_balance: float,
+     *     unsettled_balance: float,
+     *     frozen_balance: float,
+     *     total_balance: float,
+     *     currency: string,
+     *     synced_at: ?string,
+     *     error: ?string,
+     *     raw: ?array
+     * }
+     */
+    public function queryMerchantBalance(?string $merchantId = null, bool $forceRefresh = false): array
+    {
+        $cacheKey = 'palmpay_live_merchant_balance_v1';
+
+        if (!$forceRefresh && cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        $baseUrl = rtrim((string) env('PALMPAY_BASE_URL', ''), '/');
+        $appId = (string) env('PALMPAY_APP_ID', '');
+        $configuredMerchantId = trim((string) (
+            $merchantId
+            ?: env('PALMPAY_MERCHANT_ID', '')
+            ?: \App\Helpers\SettingHelper::get(\App\Helpers\SettingHelper::PALMPAY_MERCHANT_ID, '')
+        ));
+
+        $fallbackSettled = (float) \App\Helpers\SettingHelper::get(\App\Helpers\SettingHelper::PALMPAY_MANUAL_SETTLED_BALANCE, 0);
+        $fallbackUnsettled = (float) \App\Helpers\SettingHelper::get(\App\Helpers\SettingHelper::PALMPAY_MANUAL_UNSETTLED_BALANCE, 0);
+        if ($fallbackUnsettled <= 0) {
+            $fallbackUnsettled = (float) \App\Models\DepositSettlement::where('status', \App\Models\DepositSettlement::STATUS_PENDING)->sum('amount');
+        }
+
+        if ($baseUrl === '' || $appId === '') {
+            return [
+                'status' => 'fallback',
+                'source' => 'manual',
+                'settled_balance' => round($fallbackSettled, 2),
+                'available_balance' => round($fallbackSettled, 2),
+                'unsettled_balance' => round($fallbackUnsettled, 2),
+                'frozen_balance' => 0.0,
+                'total_balance' => round($fallbackSettled + $fallbackUnsettled, 2),
+                'currency' => 'NGN',
+                'synced_at' => null,
+                'error' => 'PALMPAY_BASE_URL or PALMPAY_APP_ID is not configured in .env',
+                'raw' => null,
+            ];
+        }
+
+        // Try with configured merchantId first; if empty, try without merchantId and then with appId
+        $candidateMerchantIds = [];
+        if ($configuredMerchantId !== '') {
+            $candidateMerchantIds[] = $configuredMerchantId;
+        } else {
+            $candidateMerchantIds[] = null;
+            $candidateMerchantIds[] = $appId;
+        }
+
+        $lastError = null;
+        $lastRaw = null;
+
+        foreach ($candidateMerchantIds as $mId) {
+            try {
+                $body = [
+                    'requestTime' => (int) floor(microtime(true) * 1000),
+                    'version' => 'V1.1',
+                    'nonceStr' => Str::random(32),
+                ];
+
+                if ($mId !== null && trim((string) $mId) !== '') {
+                    $body['merchantId'] = trim((string) $mId);
+                }
+
+                $signature = $this->signBody($body);
+
+                $res = Http::timeout(12)->withHeaders([
+                    'Accept' => 'application/json, text/plain, */*',
+                    'Content-Type' => 'application/json',
+                    'CountryCode' => (string) env('PALMPAY_COUNTRY_CODE', 'NG'),
+                    'Authorization' => 'Bearer ' . $appId,
+                    'Signature' => $signature,
+                ])->post($baseUrl . '/api/v2/merchant/manage/account/queryBalance', $body);
+
+                $json = $res->json();
+                $lastRaw = is_array($json) ? $json : null;
+
+                if ($res->successful() && in_array(($json['respCode'] ?? null), ['00000000', '00'], true) && isset($json['data'])) {
+                    $d = $json['data'];
+
+                    // PalmPay returns balances in kobo (minimum currency unit)
+                    $available = round(((float) ($d['availableBalance'] ?? 0)) / 100, 2);
+                    $frozen = round(((float) ($d['frozenBalance'] ?? 0)) / 100, 2);
+                    $currentRaw = $d['currentBlance'] ?? $d['currentBalance'] ?? null;
+                    $settled = $currentRaw !== null
+                        ? round(((float) $currentRaw) / 100, 2)
+                        : round($available + $frozen, 2);
+                    $unsettled = round(((float) ($d['unSettleBalance'] ?? $d['unsettledBalance'] ?? $d['unSettledBalance'] ?? 0)) / 100, 2);
+                    $total = round($settled + $unsettled, 2);
+
+                    $result = [
+                        'status' => 'live',
+                        'source' => 'palmpay_api',
+                        'settled_balance' => $settled,
+                        'available_balance' => $available,
+                        'unsettled_balance' => $unsettled,
+                        'frozen_balance' => $frozen,
+                        'total_balance' => $total,
+                        'currency' => (string) ($d['currency'] ?? 'NGN'),
+                        'synced_at' => now()->format('M d, Y • H:i:s'),
+                        'error' => null,
+                        'raw' => $d,
+                    ];
+
+                    cache()->put($cacheKey, $result, now()->addMinutes(5));
+                    return $result;
+                }
+
+                $lastError = $json['respMsg'] ?? ('HTTP ' . $res->status() . ': Unable to query PalmPay balance');
+            } catch (\Throwable $th) {
+                $lastError = $th->getMessage();
+            }
+        }
+
+        Log::warning('PalmPay queryMerchantBalance failed', [
+            'error' => $lastError,
+            'raw' => $lastRaw,
+        ]);
+
+        $fallbackResult = [
+            'status' => 'fallback',
+            'source' => 'manual',
+            'settled_balance' => round($fallbackSettled, 2),
+            'available_balance' => round($fallbackSettled, 2),
+            'unsettled_balance' => round($fallbackUnsettled, 2),
+            'frozen_balance' => 0.0,
+            'total_balance' => round($fallbackSettled + $fallbackUnsettled, 2),
+            'currency' => 'NGN',
+            'synced_at' => null,
+            'error' => $lastError,
+            'raw' => $lastRaw,
+        ];
+
+        // Short cache on failure (30s) so page doesn't stall repeatedly while still letting admin retry immediately
+        cache()->put($cacheKey, $fallbackResult, now()->addSeconds(30));
+
+        return $fallbackResult;
+    }
+
 }

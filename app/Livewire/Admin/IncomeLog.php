@@ -6,6 +6,7 @@ use App\Helpers\SettingHelper;
 use App\Models\GatewayTransaction;
 use App\Models\Setting;
 use App\Models\Transfer;
+use App\Services\PalmPayService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
@@ -123,6 +124,16 @@ class IncomeLog extends Component
     public function gotoPage(int $page): void
     {
         $this->page = max(1, $page);
+    }
+
+    public function refreshPalmpayBalance(): void
+    {
+        $bal = (new PalmPayService())->queryMerchantBalance(null, true);
+        if (($bal['source'] ?? null) === 'palmpay_api') {
+            $this->alert('success', 'PalmPay balance synced: Total ₦' . number_format((float) $bal['total_balance'], 2));
+        } else {
+            $this->alert('warning', 'PalmPay sync fallback: ' . ($bal['error'] ?? 'Could not reach PalmPay API'));
+        }
     }
 
     public function saveTariffSettings(): void
@@ -431,6 +442,8 @@ class IncomeLog extends Component
         $currentPage = min(max(1, (int) $this->page), $totalPages);
         $pagedEntries = $filtered->slice(($currentPage - 1) * $this->perPage, $this->perPage)->values();
 
+        $palmpayBalance = (new PalmPayService())->queryMerchantBalance();
+
         return view('livewire.admin.income-log', [
             'periodLabel' => $periodLabel,
             'summary' => $summary,
@@ -438,6 +451,7 @@ class IncomeLog extends Component
             'totalFiltered' => $totalFiltered,
             'currentPage' => $currentPage,
             'totalPages' => $totalPages,
+            'palmpayBalance' => $palmpayBalance,
         ])->extends('layouts.admin');
     }
 }

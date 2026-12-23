@@ -8,6 +8,7 @@ use App\Models\GatewayTransaction;
 use App\Models\User;
 use App\Models\UserTransaction;
 use App\Services\MerchantReconciliationService;
+use App\Services\PalmPayService;
 use Carbon\Carbon;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
 use Livewire\Component;
@@ -36,10 +37,18 @@ class CashFlowReconciliation extends Component
     public $searchAudit = '';
     public $auditFilter = 'all'; // 'all', 'flagged', 'over_withdrawn', 'excess_balance', 'refund_issue', 'balanced'
 
-    // PalmPay Live Balance (allows admin to manually enter or verify against live PalmPay)
-    public $palmpayLiveBalance = 15485.80; // default initial from live snapshot
+    // PalmPay Live Balance (Settled + Non-Settled)
+    public $palmpayLiveBalance = 0.00;
+    public $palmpayUnsettledBalance = 0.00;
+    public $palmpayFrozenBalance = 0.00;
+    public $palmpayTotalBalance = 0.00;
+    public $palmpayBalanceSource = 'manual'; // 'palmpay_api' | 'manual'
+    public $palmpaySyncedAt = null;
+    public $palmpayBalanceError = null;
     public $isEditingPalmpayBalance = false;
-    public $inputPalmpayBalance = '15485.80';
+    public $inputPalmpayBalance = '0.00';
+    public $inputPalmpayUnsettled = '0.00';
+    public $inputPalmpayMerchantId = '';
 
     // Auto-debit toggle for failed / excess balances
     public $autoDebitEnabled = false;
@@ -58,6 +67,8 @@ class CashFlowReconciliation extends Component
 
         $this->selectedMonth = Carbon::now()->format('Y-m');
         $this->autoDebitEnabled = SettingHelper::get(SettingHelper::AUTO_DEBIT_FAILED_BALANCES, '0') === '1';
+        $this->inputPalmpayMerchantId = (string) (env('PALMPAY_MERCHANT_ID', '') ?: SettingHelper::get(SettingHelper::PALMPAY_MERCHANT_ID, ''));
+        $this->syncPalmpayBalance(false);
 
         // Populate available months from transactions
         $dbMonths = UserTransaction::selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym")
@@ -101,6 +112,8 @@ class CashFlowReconciliation extends Component
         if ($preset === 'this_month') {
             $this->selectedMonth = Carbon::now()->format('Y-m');
         $this->autoDebitEnabled = SettingHelper::get(SettingHelper::AUTO_DEBIT_FAILED_BALANCES, '0') === '1';
+        $this->inputPalmpayMerchantId = (string) (env('PALMPAY_MERCHANT_ID', '') ?: SettingHelper::get(SettingHelper::PALMPAY_MERCHANT_ID, ''));
+        $this->syncPalmpayBalance(false);
         } elseif ($preset === 'last_month') {
             $this->selectedMonth = Carbon::now()->subMonth()->format('Y-m');
         }
@@ -172,23 +185,64 @@ class CashFlowReconciliation extends Component
         }
     }
 
+    public function syncPalmpayBalance(bool $forceRefresh = false): void
+    {
+        $bal = (new PalmPayService())->queryMerchantBalance($this->inputPalmpayMerchantId ?: null, $forceRefresh);
+
+        $this->palmpayLiveBalance = (float) ($bal['settled_balance'] ?? 0);
+        $this->palmpayUnsettledBalance = (float) ($bal['unsettled_balance'] ?? 0);
+        $this->palmpayFrozenBalance = (float) ($bal['frozen_balance'] ?? 0);
+        $this->palmpayTotalBalance = (float) ($bal['total_balance'] ?? ($this->palmpayLiveBalance + $this->palmpayUnsettledBalance));
+        $this->palmpayBalanceSource = (string) ($bal['source'] ?? 'manual');
+        $this->palmpaySyncedAt = $bal['synced_at'] ?? null;
+        $this->palmpayBalanceError = $bal['error'] ?? null;
+    }
+
+    public function refreshPalmpayBalance(): void
+    {
+        $this->syncPalmpayBalance(true);
+
+        if ($this->palmpayBalanceSource === 'palmpay_api') {
+            $this->alert('success', 'Live PalmPay balance synced: Total ₦' . number_format($this->palmpayTotalBalance, 2));
+        } else {
+            $this->alert('warning', 'PalmPay API sync unavailable: ' . ($this->palmpayBalanceError ?: 'Showing saved balance.'));
+        }
+    }
+
     public function toggleEditPalmpayBalance()
     {
         $this->isEditingPalmpayBalance = !$this->isEditingPalmpayBalance;
         if ($this->isEditingPalmpayBalance) {
             $this->inputPalmpayBalance = (string) $this->palmpayLiveBalance;
+            $this->inputPalmpayUnsettled = (string) $this->palmpayUnsettledBalance;
         }
     }
 
     public function savePalmpayBalance()
     {
-        $cleaned = (float) str_replace([',', ' '], '', $this->inputPalmpayBalance);
-        if ($cleaned >= 0) {
-            $this->palmpayLiveBalance = $cleaned;
+        $settled = (float) str_replace([',', ' '], '', (string) $this->inputPalmpayBalance);
+        $unsettled = (float) str_replace([',', ' '], '', (string) $this->inputPalmpayUnsettled);
+        $merchantId = trim((string) $this->inputPalmpayMerchantId);
+
+        if ($merchantId !== '') {
+            SettingHelper::set(SettingHelper::PALMPAY_MERCHANT_ID, $merchantId);
+        }
+
+        if ($settled >= 0 && $unsettled >= 0) {
+            SettingHelper::set(SettingHelper::PALMPAY_MANUAL_SETTLED_BALANCE, (string) $settled);
+            SettingHelper::set(SettingHelper::PALMPAY_MANUAL_UNSETTLED_BALANCE, (string) $unsettled);
+            cache()->forget('palmpay_live_merchant_balance_v1');
+
             $this->isEditingPalmpayBalance = false;
-            $this->alert('success', 'PalmPay reference balance updated to ₦' . number_format($cleaned, 2));
+            $this->syncPalmpayBalance(true);
+
+            if ($this->palmpayBalanceSource === 'palmpay_api') {
+                $this->alert('success', 'PalmPay Merchant ID saved & live balance synced: ₦' . number_format($this->palmpayTotalBalance, 2));
+            } else {
+                $this->alert('success', 'PalmPay Settled (₦' . number_format($settled, 2) . ') & Non-Settled (₦' . number_format($unsettled, 2) . ') balances updated.');
+            }
         } else {
-            $this->alert('error', 'Please enter a valid amount.');
+            $this->alert('error', 'Please enter valid amounts.');
         }
     }
 
@@ -337,8 +391,8 @@ class CashFlowReconciliation extends Component
         $totalFailedFees = $failedGatewayFees + $failedInternalFees;
 
         // 8. PALMPAY WALLET RECONCILIATION SURPLUS / DEFICIT
-        // PalmPay live balance minus platform liabilities
-        $palmpaySurplus = $this->palmpayLiveBalance - $totalWalletBalance;
+        // Combined PalmPay balance (Settled + Non-Settled) minus platform wallet liabilities
+        $palmpaySurplus = $this->palmpayTotalBalance - $totalWalletBalance;
 
         // 9. PAGINATED DATASETS FOR ACTIVE TAB
         $pendingSettlementsList = collect();
