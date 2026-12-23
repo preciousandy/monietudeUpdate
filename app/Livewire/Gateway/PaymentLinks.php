@@ -41,6 +41,19 @@ class PaymentLinks extends Component
             'merchant_webhook_url' => 'nullable|url|max:500',
         ]);
 
+        if ($validated['method'] === 'card' && !SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_CARD_PAYMENT, true)) {
+            $this->alert('error', 'Card payments are currently disabled by administrator.');
+            return;
+        }
+        if ($validated['method'] === 'transfer' && !SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_DYNAMIC_CHECKOUT, true)) {
+            $this->alert('error', 'Dynamic checkout (bank transfer) is currently disabled by administrator.');
+            return;
+        }
+        if ($validated['method'] === 'ussd' && !SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_USSD_PAYMENT, true)) {
+            $this->alert('error', 'USSD payments are currently disabled by administrator.');
+            return;
+        }
+
         $amountKobo = (int) round(((float) $validated['amount']) * 100);
         if ($amountKobo < 10000) {
             $this->alert('error', 'Minimum amount is 100 NGN');

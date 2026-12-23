@@ -1,4 +1,5 @@
-<div class="p-4 max-w-6xl mx-auto">
+<div class="p-4 max-w-6xl mx-auto space-y-4">
+    <x-va-announcement-banner />
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
         <div class="text-2xl font-bold text-gray-900">Developer API</div>
         <div class="text-sm text-gray-500 mt-1">Integrate your app to collect payments via {{ config('app.name') }}</div>
@@ -135,11 +136,13 @@
                 <div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                     <div><span class="font-semibold">name</span> (string, required - customer name)</div>
                     <div><span class="font-semibold">phone</span> (string, required - customer phone)</div>
+                    <div><span class="font-semibold">bvn</span> (string, 11 digits - required if <code class="bg-gray-100 px-1 py-0.5 rounded font-mono">nin</code> / <code class="bg-gray-100 px-1 py-0.5 rounded font-mono">personal_nin</code> not provided)</div>
+                    <div><span class="font-semibold">nin</span> / <span class="font-semibold">personal_nin</span> (string, 11 digits - required if <code class="bg-gray-100 px-1 py-0.5 rounded font-mono">bvn</code> not provided, sent via <code class="bg-gray-100 px-1 py-0.5 rounded font-mono">personal_nin</code>)</div>
                     <div><span class="font-semibold">email</span> (string, optional - customer email)</div>
                     <div><span class="font-semibold">provider</span> (string, optional - <code class="bg-gray-100 px-1 py-0.5 rounded font-mono">palmpay</code>)</div>
                 </div>
 
-                <div class="mt-4 font-semibold text-gray-900">Example (cURL - PalmPay)</div>
+                <div class="mt-4 font-semibold text-gray-900">Example (cURL - PalmPay with BVN or NIN)</div>
                 <pre class="mt-2 bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs overflow-x-auto"><code>curl -X POST "{{ rtrim(config('app.url'), '/') }}/api/gateway/virtual-accounts" \
   -H "Authorization: Bearer YOUR_MERCHANT_API_KEY" \
   -H "Content-Type: application/json" \
@@ -147,8 +150,12 @@
     "name": "John Doe",
     "phone": "08012345678",
     "email": "john@example.com",
+    "bvn": "22123456789",
     "provider": "palmpay"
   }'</code></pre>
+                <div class="mt-2 text-xs text-gray-500">
+                    Or pass <code class="bg-gray-100 px-1 py-0.5 rounded font-mono">"nin": "12345678901"</code> (or <code class="bg-gray-100 px-1 py-0.5 rounded font-mono">"personal_nin": "12345678901"</code>) instead of <code class="bg-gray-100 px-1 py-0.5 rounded font-mono">bvn</code>.
+                </div>
 
                 <div class="mt-3 font-semibold text-gray-900">Sample Response (200 OK)</div>
                 <pre class="mt-1 bg-gray-900 text-gray-100 rounded-xl p-3 text-xs overflow-x-auto"><code>{

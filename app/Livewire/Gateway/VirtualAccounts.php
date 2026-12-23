@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Gateway;
 
+use App\Helpers\SettingHelper;
 use App\Models\UserVirtualAccount;
 use App\Models\VirtualAccount;
 use App\Services\UserService;
@@ -23,6 +24,11 @@ class VirtualAccounts extends Component
 
     public function generate(UserService $userService)
     {
+        if (!SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_VIRTUAL_ACCOUNT, true)) {
+            $this->alert('error', 'Virtual Account creation is currently disabled by administrator.');
+            return;
+        }
+
         $this->validate([
             'bvn' => 'required|digits:11',
             'provider' => 'required|in:palmpay,flutterwave',
@@ -101,6 +107,7 @@ class VirtualAccounts extends Component
         return view('livewire.gateway.virtual-accounts', [
             'virtualAccount' => $virtualAccount,
             'allAccounts' => $allAccounts,
+            'virtualAccountEnabled' => SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_VIRTUAL_ACCOUNT, true),
         ])->title('Virtual Accounts');
     }
 }

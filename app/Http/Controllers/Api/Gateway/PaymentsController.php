@@ -57,6 +57,17 @@ class PaymentsController extends Controller
         $amountNgn = $amountKobo / 100;
         $method = $data['method'] ?? 'transfer';
 
+        // Enforce Admin Payment Feature Toggles
+        if ($method === 'card' && !SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_CARD_PAYMENT, true)) {
+            return $this->error('Card payments are currently disabled by administrator.', 503);
+        }
+        if ($method === 'transfer' && !SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_DYNAMIC_CHECKOUT, true)) {
+            return $this->error('Dynamic checkout (bank transfer) is currently disabled by administrator.', 503);
+        }
+        if ($method === 'ussd' && !SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_USSD_PAYMENT, true)) {
+            return $this->error('USSD payments are currently disabled by administrator.', 503);
+        }
+
         if ($method === 'card') {
             $fixedFee = SettingHelper::get(SettingHelper::CARD_PAYMENT_FIXED_FEE, SettingHelper::get(SettingHelper::GATEWAY_PAYMENT_FIXED_FEE, 0));
             $percentageFee = SettingHelper::get(SettingHelper::CARD_PAYMENT_PERCENTAGE_FEE, SettingHelper::get(SettingHelper::GATEWAY_PAYMENT_PERCENTAGE_FEE, 0));
@@ -867,6 +878,10 @@ class PaymentsController extends Controller
 
     public function chargeCard(Request $request, string $reference)
     {
+        if (!SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_CARD_PAYMENT, true)) {
+            return $this->error('Card payments are currently disabled by administrator.', 503);
+        }
+
         $validator = Validator::make($request->all(), [
             'card_number' => 'required|string|digits_between:13,19',
             'cvv' => 'required|string|digits_between:3,4',

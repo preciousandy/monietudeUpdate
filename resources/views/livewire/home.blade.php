@@ -47,6 +47,9 @@
         </div>
     </div>
 
+    <!-- Virtual Account Update Announcement Banner -->
+    <x-va-announcement-banner />
+
     <!-- Onboarding / KYB Action Banner -->
     @if ($userKycStatus !== 'verified' && (!empty($adminReviewComment) || in_array($userKycStatus, ['incomplete', 'rejected'], true)))
         <div class="relative overflow-hidden bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 border-2 border-amber-400 rounded-3xl p-5 sm:p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between shadow-sm">

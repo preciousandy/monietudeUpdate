@@ -71,7 +71,7 @@
                     @endif
                     <h3 class="text-lg font-bold text-gray-900 mb-4">Choose payment method</h3>
                     <div class="grid grid-cols-1 gap-4">
-                        @if($enable_palmpay)
+                        @if($enable_card && ($enable_palmpay || $enable_flutterwave))
                         <button wire:click="selectMethod('card')" class="flex items-center justify-between p-4 border border-gray-200 rounded-xl hover:border-primary hover:bg-emerald-50 transition-all group">
                             <div class="flex items-center gap-4">
                                 <div class="w-12 h-12 bg-emerald-100 text-primary rounded-lg flex items-center justify-center">
@@ -86,11 +86,10 @@
                         </button>
                         @endif
 
-                        {{-- 
-                        @if($enable_palmpay)
+                        @if($enable_ussd && ($enable_palmpay || $enable_flutterwave))
                         <button wire:click="selectMethod('ussd')" class="flex items-center justify-between p-4 border border-gray-200 rounded-xl hover:border-primary hover:bg-emerald-50 transition-all group">
                             <div class="flex items-center gap-4">
-                                <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center">
+                                <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-lg flex items-center justify-center">
                                     <i class="fa fa-mobile-alt text-xl"></i>
                                 </div>
                                 <div class="text-left">
@@ -101,8 +100,8 @@
                             <i class="fa fa-chevron-right text-gray-300 group-hover:text-primary"></i>
                         </button>
                         @endif
-                        --}}
 
+                        @if($enable_dynamic_checkout)
                         <button wire:click="selectMethod('transfer')" class="flex items-center justify-between p-4 border border-gray-200 rounded-xl hover:border-primary hover:bg-emerald-50 transition-all group">
                             <div class="flex items-center gap-4">
                                 <div class="w-12 h-12 bg-green-100 text-green-600 rounded-lg flex items-center justify-center">
@@ -110,13 +109,19 @@
                                 </div>
                                 <div class="text-left">
                                     <div class="font-bold text-gray-900">Bank Transfer</div>
-                                    <div class="text-xs text-gray-500">Pay into a virtual account</div>
+                                    <div class="text-xs text-gray-500">Pay into a dynamic checkout account</div>
                                 </div>
                             </div>
                             <i class="fa fa-chevron-right text-gray-300 group-hover:text-primary"></i>
                         </button>
+                        @endif
 
-
+                        @if(!($enable_card && ($enable_palmpay || $enable_flutterwave)) && !($enable_ussd && ($enable_palmpay || $enable_flutterwave)) && !$enable_dynamic_checkout)
+                            <div class="p-6 text-center rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-semibold">
+                                <i class="fa fa-triangle-exclamation text-amber-600 text-xl block mb-2"></i>
+                                All online checkout payment methods are temporarily disabled. Please contact the merchant or try again later.
+                            </div>
+                        @endif
                     </div>
                     <x-input-error :messages="$errors->get('payment_method')" class="mt-4" />
                 </div>

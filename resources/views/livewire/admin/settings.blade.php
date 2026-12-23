@@ -31,11 +31,184 @@
                     <div class="relative w-14 h-7 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-indigo-600"></div>
                 </label>
             </div>
+            <div class="md:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 border rounded-xl {{ $require_customer_bvn_nin ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-200 bg-amber-50/40' }}">
+                <div>
+                    <div class="font-semibold text-gray-900 flex items-center gap-2">
+                        <span>Require Customer BVN / NIN for Virtual Accounts</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase {{ $require_customer_bvn_nin ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white' }}">
+                            {{ $require_customer_bvn_nin ? 'ON' : 'OFF' }}
+                        </span>
+                    </div>
+                    <p class="text-xs text-gray-600 mt-0.5">
+                        When <strong>ON</strong>, <code class="font-mono bg-white px-1 py-0.5 rounded border border-gray-200">POST /api/gateway/virtual-accounts</code> requires each customer's 11-digit <code class="font-mono">bvn</code> or <code class="font-mono">nin</code> (<code class="font-mono">personal_nin</code>). When <strong>OFF</strong>, BVN/NIN is optional and falls back to the merchant's BVN if omitted.
+                    </p>
+                </div>
+                <label class="inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" wire:model.live="require_customer_bvn_nin" class="sr-only peer">
+                    <div class="relative w-14 h-7 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
+            </div>
         </div>
         <div class="mt-3">
             <x-primary-button wire:click="saveGatewaySettings" class="rounded-xl w-full md:w-auto">
                 Save Gateway Settings
             </x-primary-button>
+        </div>
+    </div>
+
+    <!-- Payment Features Control (ON / OFF Switches) -->
+    <div class="mt-6 bg-white rounded-xl p-5 shadow-sm border border-gray-100 space-y-4">
+        <div class="border-b border-gray-100 pb-3">
+            <div class="font-bold text-gray-900 text-base flex items-center gap-2">
+                <i class="fa fa-sliders text-emerald-600"></i>
+                <span>Payment Features Control (Turn ON / OFF)</span>
+            </div>
+            <p class="text-xs text-gray-500 mt-0.5">
+                Instantly enable or disable individual payment channels across the Gateway API, Payment Links, Checkout page, and Merchant Dashboard. Changes take effect immediately.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <!-- Virtual Account -->
+            <div class="flex items-center justify-between gap-3 p-4 border rounded-xl transition {{ $feature_virtual_account ? 'border-emerald-200 bg-emerald-50/30' : 'border-rose-200 bg-rose-50/30' }}">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {{ $feature_virtual_account ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700' }}">
+                        <i class="fa fa-building-columns"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-sm text-gray-900 flex items-center gap-2">
+                            <span>Virtual Account</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase {{ $feature_virtual_account ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white' }}" style="background-color: {{ $feature_virtual_account ? '#059669' : '#e11d48' }}; color: #ffffff;">
+                                {{ $feature_virtual_account ? 'ON' : 'OFF' }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-0.5">Dedicated virtual account creation via API &amp; dashboard.</p>
+                    </div>
+                </div>
+                <label class="inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" wire:model.live="feature_virtual_account" class="sr-only peer">
+                    <div class="relative w-14 h-7 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
+            </div>
+
+            <!-- Dynamic Checkout (Bank Transfer) -->
+            <div class="flex items-center justify-between gap-3 p-4 border rounded-xl transition {{ $feature_dynamic_checkout ? 'border-emerald-200 bg-emerald-50/30' : 'border-rose-200 bg-rose-50/30' }}">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {{ $feature_dynamic_checkout ? 'bg-blue-100 text-blue-700' : 'bg-rose-100 text-rose-700' }}">
+                        <i class="fa fa-bolt"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-sm text-gray-900 flex items-center gap-2">
+                            <span>Dynamic Checkout (Bank Transfer)</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase" style="background-color: {{ $feature_dynamic_checkout ? '#059669' : '#e11d48' }}; color: #ffffff;">
+                                {{ $feature_dynamic_checkout ? 'ON' : 'OFF' }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-0.5">One-time dynamic transfer checkout (<code class="font-mono">method=transfer</code>).</p>
+                    </div>
+                </div>
+                <label class="inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" wire:model.live="feature_dynamic_checkout" class="sr-only peer">
+                    <div class="relative w-14 h-7 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
+            </div>
+
+            <!-- Card Payment -->
+            <div class="flex items-center justify-between gap-3 p-4 border rounded-xl transition {{ $feature_card_payment ? 'border-emerald-200 bg-emerald-50/30' : 'border-rose-200 bg-rose-50/30' }}">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {{ $feature_card_payment ? 'bg-indigo-100 text-indigo-700' : 'bg-rose-100 text-rose-700' }}">
+                        <i class="fa fa-credit-card"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-sm text-gray-900 flex items-center gap-2">
+                            <span>Card Payment</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase" style="background-color: {{ $feature_card_payment ? '#059669' : '#e11d48' }}; color: #ffffff;">
+                                {{ $feature_card_payment ? 'ON' : 'OFF' }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-0.5">Visa, Mastercard &amp; Verve checkout (<code class="font-mono">method=card</code>).</p>
+                    </div>
+                </div>
+                <label class="inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" wire:model.live="feature_card_payment" class="sr-only peer">
+                    <div class="relative w-14 h-7 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
+            </div>
+
+            <!-- USSD Payment -->
+            <div class="flex items-center justify-between gap-3 p-4 border rounded-xl transition {{ $feature_ussd_payment ? 'border-emerald-200 bg-emerald-50/30' : 'border-rose-200 bg-rose-50/30' }}">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {{ $feature_ussd_payment ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700' }}">
+                        <i class="fa fa-mobile-screen-button"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-sm text-gray-900 flex items-center gap-2">
+                            <span>USSD Payment</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase" style="background-color: {{ $feature_ussd_payment ? '#059669' : '#e11d48' }}; color: #ffffff;">
+                                {{ $feature_ussd_payment ? 'ON' : 'OFF' }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-0.5">Bank USSD dial-code checkout (<code class="font-mono">method=ussd</code>).</p>
+                    </div>
+                </div>
+                <label class="inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" wire:model.live="feature_ussd_payment" class="sr-only peer">
+                    <div class="relative w-14 h-7 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Virtual Account Update Banner (User Announcement) -->
+    <div class="mt-6 bg-white rounded-xl p-5 shadow-sm border border-gray-100 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-3">
+            <div>
+                <div class="font-bold text-gray-900 text-base flex items-center gap-2">
+                    <i class="fa fa-bullhorn text-indigo-600"></i>
+                    <span>Virtual Account Update Banner (User Dashboard &amp; Virtual Accounts)</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase {{ $va_announcement_enabled ? 'bg-emerald-600 text-white' : 'bg-gray-300 text-gray-700' }}">
+                        {{ $va_announcement_enabled ? 'VISIBLE' : 'HIDDEN' }}
+                    </span>
+                </div>
+                <p class="text-xs text-gray-500 mt-0.5">
+                    Display an announcement banner to all merchants notifying them about updates to Virtual Accounts. Turn off anytime to hide it.
+                </p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" wire:model.live="va_announcement_enabled" class="sr-only peer">
+                <div class="relative w-14 h-7 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-indigo-600"></div>
+            </label>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3.5">
+            <div>
+                <x-input-label value="Banner Title" class="text-xs font-bold uppercase text-gray-600" />
+                <x-text-input wire:model.defer="va_announcement_title" type="text" class="w-full mt-1" placeholder="e.g., New Update: Virtual Account API" />
+                <x-input-error :messages="$errors->get('va_announcement_title')" class="mt-1" />
+            </div>
+
+            <div>
+                <x-input-label value="Banner Message (Shown to Users)" class="text-xs font-bold uppercase text-gray-600" />
+                <textarea
+                    wire:model.defer="va_announcement_message"
+                    rows="3"
+                    placeholder="Write the update announcement merchants should see..."
+                    class="w-full mt-1 rounded-xl border border-gray-300 bg-white p-3 text-sm text-gray-900 focus:border-indigo-500 focus:ring-indigo-500"
+                ></textarea>
+                <x-input-error :messages="$errors->get('va_announcement_message')" class="mt-1" />
+            </div>
+
+            <div class="flex items-center justify-end">
+                <button
+                    type="button"
+                    wire:click="saveVaAnnouncement"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider text-white shadow-sm cursor-pointer"
+                    style="background-color: #4f46e5; color: #ffffff;"
+                >
+                    <i class="fa fa-floppy-disk"></i>
+                    <span>Save Banner Text</span>
+                </button>
+            </div>
         </div>
     </div>
 

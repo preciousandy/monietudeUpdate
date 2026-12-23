@@ -76,23 +76,30 @@ class UserService
             }
 
             $identityStrategies = [];
+            $explicitIdentityType = strtolower((string) ($customerDetails['identity_type'] ?? ''));
+            $customerNin = !empty($customerDetails['nin']) ? (string) $customerDetails['nin'] : null;
+            $customerBvn = !empty($bvn) ? (string) $bvn : (!empty($customerDetails['bvn']) ? (string) $customerDetails['bvn'] : null);
 
-            if (!empty($bvn)) {
-                $identityStrategies[] = ['identityType' => 'bvn', 'licenseNumber' => (string) $bvn];
-                $identityStrategies[] = ['identityType' => 'BVN', 'licenseNumber' => (string) $bvn];
-                $identityStrategies[] = ['identityType' => 'personal', 'licenseNumber' => (string) $bvn];
-            }
+            if ($explicitIdentityType === 'personal_nin' || (!empty($customerNin) && empty($customerBvn))) {
+                $ninValue = (string) ($customerDetails['license_number'] ?? $customerNin);
+                $identityStrategies[] = ['identityType' => 'personal_nin', 'licenseNumber' => $ninValue];
+            } elseif (!empty($customerBvn)) {
+                $identityStrategies[] = ['identityType' => 'personal', 'licenseNumber' => $customerBvn];
+                $identityStrategies[] = ['identityType' => 'bvn', 'licenseNumber' => $customerBvn];
+                $identityStrategies[] = ['identityType' => 'BVN', 'licenseNumber' => $customerBvn];
+            } else {
+                // Legacy fallback only when neither BVN nor NIN was explicitly provided
+                $identityStrategies[] = [];
 
-            $identityStrategies[] = []; // empty strategy (no identityType)
-
-            if (!empty($phone)) {
-                $digits = preg_replace('/\D/', '', $phone);
-                if ($digits !== '') {
-                    $identityStrategies[] = ['identityType' => 'phone', 'licenseNumber' => $digits];
+                if (!empty($phone)) {
+                    $digits = preg_replace('/\D/', '', $phone);
+                    if ($digits !== '') {
+                        $identityStrategies[] = ['identityType' => 'phone', 'licenseNumber' => $digits];
+                    }
                 }
-            }
 
-            $identityStrategies[] = ['identityType' => 'email', 'licenseNumber' => $email];
+                $identityStrategies[] = ['identityType' => 'email', 'licenseNumber' => $email];
+            }
 
             $lastError = null;
             foreach ($identityStrategies as $strat) {
@@ -108,6 +115,11 @@ class UserService
                     $lastError = $response['respMsg'] ?? 'Unable to create PalmPay virtual account';
                 } catch (\Throwable $ex) {
                     $lastError = $ex->getMessage();
+                }
+
+                // Do not retry other strategies if PalmPay explicitly reported a duplicate licenseNumber
+                if ($lastError && str_contains(strtolower((string) $lastError), 'duplicate')) {
+                    break;
                 }
             }
 

@@ -59,6 +59,14 @@ class SettingHelper
   const ENABLE_FLUTTERWAVE = 'enable_flutterwave';
   const ENABLE_PALMPAY = 'enable_palmpay';
   const AUTO_DEBIT_FAILED_BALANCES = 'auto_debit_failed_balances';
+  const REQUIRE_CUSTOMER_BVN_NIN = 'require_customer_bvn_nin';
+  const VA_ANNOUNCEMENT_ENABLED = 'va_announcement_enabled';
+  const VA_ANNOUNCEMENT_TITLE = 'va_announcement_title';
+  const VA_ANNOUNCEMENT_MESSAGE = 'va_announcement_message';
+  const FEATURE_VIRTUAL_ACCOUNT = 'feature_virtual_account';
+  const FEATURE_DYNAMIC_CHECKOUT = 'feature_dynamic_checkout';
+  const FEATURE_CARD_PAYMENT = 'feature_card_payment';
+  const FEATURE_USSD_PAYMENT = 'feature_ussd_payment';
 
   const RELOADLY_ACCESS_TOKEN = 'reload_access_token';
 
@@ -67,6 +75,12 @@ class SettingHelper
   {
     $setting = Setting::where('key', $key)->first();
     return $setting ? $setting->value : $default;
+  }
+
+  public static function isPaymentFeatureEnabled(string $key, bool $default = true): bool
+  {
+    $value = self::get($key, $default ? '1' : '0');
+    return in_array(strtolower((string) $value), ['1', 'true', 'on', 'yes'], true);
   }
 
   public static function set($key, $value)

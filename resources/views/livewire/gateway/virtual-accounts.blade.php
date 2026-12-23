@@ -1,6 +1,9 @@
 <div class="p-4 lg:p-8 max-w-7xl mx-auto space-y-6">
     <x-loading-spinner wire:target="generate" />
 
+    <!-- Virtual Account Update Announcement Banner -->
+    <x-va-announcement-banner />
+
     <!-- Top Card: Dedicated Merchant Virtual Account -->
     <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-6">
@@ -14,10 +17,17 @@
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    PalmPay Instant Settlement Enabled
-                </span>
+                @if(isset($virtualAccountEnabled) && !$virtualAccountEnabled)
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                        Virtual Account Creation Temporarily Disabled
+                    </span>
+                @else
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        PalmPay Instant Settlement Enabled
+                    </span>
+                @endif
             </div>
         </div>
 

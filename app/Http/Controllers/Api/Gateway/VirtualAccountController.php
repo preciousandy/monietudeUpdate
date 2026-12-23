@@ -16,11 +16,53 @@ class VirtualAccountController extends Controller
 
     public function create(Request $request, UserService $userService)
     {
-        $validator = Validator::make($request->all(), [
+        if (!\App\Helpers\SettingHelper::isPaymentFeatureEnabled(\App\Helpers\SettingHelper::FEATURE_VIRTUAL_ACCOUNT, true)) {
+            return $this->error('Virtual Account feature is currently disabled by administrator.', 503);
+        }
+
+        $input = $request->all();
+
+        // Support personal_nin or identity_type + license_number aliases cleanly
+        if (empty($input['nin']) && !empty($input['personal_nin'])) {
+            $input['nin'] = $input['personal_nin'];
+        }
+        if (!empty($input['license_number'])) {
+            $idType = strtolower((string) ($input['identity_type'] ?? ''));
+            if (in_array($idType, ['nin', 'personal_nin'], true) && empty($input['nin'])) {
+                $input['nin'] = $input['license_number'];
+            } elseif (empty($input['bvn']) && empty($input['nin'])) {
+                $input['bvn'] = $input['license_number'];
+            }
+        }
+
+        // Strip spaces/dashes from BVN/NIN if any
+        if (!empty($input['bvn'])) {
+            $input['bvn'] = preg_replace('/\D/', '', (string) $input['bvn']);
+        }
+        if (!empty($input['nin'])) {
+            $input['nin'] = preg_replace('/\D/', '', (string) $input['nin']);
+        }
+
+        $requireCustomerKyc = (string) \App\Helpers\SettingHelper::get(
+            \App\Helpers\SettingHelper::REQUIRE_CUSTOMER_BVN_NIN,
+            '1'
+        ) === '1';
+
+        $rules = [
             'name' => 'required|string|max:100',
             'phone' => 'required|string|max:15',
             'email' => 'nullable|email|max:100',
             'provider' => 'nullable|string|in:flutterwave,palmpay',
+            'bvn' => $requireCustomerKyc ? 'nullable|digits:11|required_without:nin' : 'nullable|digits:11',
+            'nin' => $requireCustomerKyc ? 'nullable|digits:11|required_without:bvn' : 'nullable|digits:11',
+            'identity_type' => 'nullable|string|in:bvn,nin,personal,personal_nin',
+        ];
+
+        $validator = Validator::make($input, $rules, [
+            'bvn.required_without' => 'Customer BVN or NIN (via nin / personal_nin) is required to create a virtual account.',
+            'nin.required_without' => 'Customer BVN or NIN (via nin / personal_nin) is required to create a virtual account.',
+            'bvn.digits' => 'Customer BVN must be exactly 11 digits.',
+            'nin.digits' => 'Customer NIN must be exactly 11 digits.',
         ]);
 
         if ($validator->fails()) {
@@ -28,12 +70,21 @@ class VirtualAccountController extends Controller
         }
 
         $user = $request->user();
-        $provider = strtolower($request->input('provider') ?? \App\Helpers\SettingHelper::get('gateway_provider', 'palmpay'));
-        $phone = $request->input('phone');
+        $provider = strtolower($input['provider'] ?? \App\Helpers\SettingHelper::get('gateway_provider', 'palmpay'));
+        $phone = $input['phone'];
         $merchantRef = $phone; // Use phone as the unique reference for the merchant's customer
-        
-        // Use merchant's BVN or static default BVN
-        $bvn = $user->bvn ?? ($user->merchantKyb->bvn ?? null) ?? '22325148306';
+
+        $customerBvn = !empty($input['bvn']) ? (string) $input['bvn'] : null;
+        $customerNin = !empty($input['nin']) ? (string) $input['nin'] : null;
+
+        // When the admin toggle is OFF and no customer BVN/NIN was provided, fall back to merchant/default BVN
+        if (!$requireCustomerKyc && !$customerBvn && !$customerNin) {
+            $customerBvn = $user->bvn ?? ($user->merchantKyb->bvn ?? null) ?? '22325148306';
+        }
+
+        if ($provider === 'flutterwave' && !$customerBvn) {
+            return $this->error('Customer BVN (11 digits) is required for Flutterwave virtual accounts.', 422);
+        }
 
         // Check if this phone number already has an account for this specific provider & merchant
         $existing = VirtualAccount::where('user_id', $user->id)
@@ -52,18 +103,27 @@ class VirtualAccountController extends Controller
             ], 'Existing virtual account retrieved');
         }
 
+        // Determine identityType & licenseNumber for PalmPay:
+        // Use BVN ('personal') when BVN is provided, or NIN ('personal_nin') when NIN is provided
+        $identityType = $customerBvn ? 'personal' : 'personal_nin';
+        $licenseNumber = $customerBvn ?? $customerNin;
+
         $customerDetails = [
-            'name' => $request->input('name'),
-            'email' => $request->input('email') ?? $user->email, // fallback to merchant email if not provided
+            'name' => $input['name'],
+            'email' => $input['email'] ?? $user->email, // fallback to merchant email if not provided
             'phone' => $phone,
             'merchant_ref' => $merchantRef,
+            'bvn' => $customerBvn,
+            'nin' => $customerNin,
+            'identity_type' => $identityType,
+            'license_number' => $licenseNumber,
         ];
 
         try {
             if ($provider === 'flutterwave') {
-                $res = $userService->generateAccountNumber($user, $bvn, $customerDetails);
+                $res = $userService->generateAccountNumber($user, $customerBvn, $customerDetails);
             } else {
-                $res = $userService->generatePalmPayVirtualAccount($user, $bvn, $customerDetails);
+                $res = $userService->generatePalmPayVirtualAccount($user, $customerBvn, $customerDetails);
             }
 
             if (($res['status'] ?? null) !== 'success') {

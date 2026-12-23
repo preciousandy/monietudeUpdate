@@ -23,6 +23,9 @@ class PaymentLinkCheckout extends Component
     public $timeLeft = 1800;
     public $enable_flutterwave = true;
     public $enable_palmpay = true;
+    public $enable_card = true;
+    public $enable_dynamic_checkout = true;
+    public $enable_ussd = true;
     public $verificationMessage;
 
     public $card_number;
@@ -59,18 +62,33 @@ class PaymentLinkCheckout extends Component
             $this->customer_phone = $tx->customer_phone;
 
             if ($tx->method === 'card') {
+                if (!$this->enable_card) {
+                    $this->cardError = 'Card payment is currently disabled. Please choose another payment method.';
+                    $this->step = 'method';
+                    return;
+                }
                 if ($this->enable_palmpay) {
                     return $this->payWithPalmPayCard($tx);
                 }
                 $this->step = 'card_form';
                 $this->payment_method = 'card';
             } elseif ($tx->method === 'ussd') {
+                if (!$this->enable_ussd) {
+                    $this->cardError = 'USSD payment is currently disabled. Please choose another payment method.';
+                    $this->step = 'method';
+                    return;
+                }
                 if ($this->enable_palmpay) {
                     return $this->payWithPalmPayUssd($tx);
                 }
                 $this->step = 'ussd_form';
                 $this->payment_method = 'ussd';
             } elseif ($tx->bank_transfer_account && $tx->method === 'transfer') {
+                if (!$this->enable_dynamic_checkout) {
+                    $this->cardError = 'Dynamic bank transfer checkout is currently disabled. Please choose another payment method.';
+                    $this->step = 'method';
+                    return;
+                }
                 $this->step = 'payment';
                 $this->payment_method = 'transfer';
                 $this->calculateTimeLeft($tx);
@@ -84,6 +102,9 @@ class PaymentLinkCheckout extends Component
     {
         $this->enable_flutterwave = (bool) SettingHelper::get(SettingHelper::ENABLE_FLUTTERWAVE, '1');
         $this->enable_palmpay = (bool) SettingHelper::get(SettingHelper::ENABLE_PALMPAY, '1');
+        $this->enable_card = SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_CARD_PAYMENT, true);
+        $this->enable_dynamic_checkout = SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_DYNAMIC_CHECKOUT, true);
+        $this->enable_ussd = SettingHelper::isPaymentFeatureEnabled(SettingHelper::FEATURE_USSD_PAYMENT, true);
     }
 
     private function getTransaction()
@@ -136,9 +157,10 @@ class PaymentLinkCheckout extends Component
         $this->otpError = null;
         $this->ussdError = null;
 
-        if (($method === 'card' && !$this->enable_flutterwave && !$this->enable_palmpay) ||
-            ($method === 'ussd' && !$this->enable_flutterwave && !$this->enable_palmpay) ||
-            ($method === 'palmpay' && !$this->enable_palmpay)) {
+        if (($method === 'card' && (!$this->enable_card || (!$this->enable_flutterwave && !$this->enable_palmpay))) ||
+            ($method === 'ussd' && (!$this->enable_ussd || (!$this->enable_flutterwave && !$this->enable_palmpay))) ||
+            ($method === 'transfer' && !$this->enable_dynamic_checkout) ||
+            ($method === 'palmpay' && (!$this->enable_palmpay || !$this->enable_dynamic_checkout))) {
             $this->addError('payment_method', 'This payment method is currently disabled');
             return;
         }
