@@ -75,52 +75,51 @@ class UserService
                 $baseVaPayload['phoneNumber'] = $phone;
             }
 
-            $identityStrategies = [];
-            $explicitIdentityType = strtolower((string) ($customerDetails['identity_type'] ?? ''));
-            $customerNin = !empty($customerDetails['nin']) ? (string) $customerDetails['nin'] : null;
-            $customerBvn = !empty($bvn) ? (string) $bvn : (!empty($customerDetails['bvn']) ? (string) $customerDetails['bvn'] : null);
+            // PalmPay V2.0 /api/v2/virtual/account/label/create strictly accepts:
+            // - 'personal'     (11-digit BVN)
+            // - 'personal_nin' (11-digit NIN)
+            // - 'company'      (CAC RC/BN number)
+            $explicitIdentityType = strtolower(trim((string) ($customerDetails['identity_type'] ?? '')));
+            $customerNin = !empty($customerDetails['nin']) ? preg_replace('/\D/', '', (string) $customerDetails['nin']) : null;
+            $customerBvn = !empty($bvn)
+                ? preg_replace('/\D/', '', (string) $bvn)
+                : (!empty($customerDetails['bvn']) ? preg_replace('/\D/', '', (string) $customerDetails['bvn']) : null);
 
-            if ($explicitIdentityType === 'personal_nin' || (!empty($customerNin) && empty($customerBvn))) {
-                $ninValue = (string) ($customerDetails['license_number'] ?? $customerNin);
-                $identityStrategies[] = ['identityType' => 'personal_nin', 'licenseNumber' => $ninValue];
-            } elseif (!empty($customerBvn)) {
-                $identityStrategies[] = ['identityType' => 'personal', 'licenseNumber' => $customerBvn];
-                $identityStrategies[] = ['identityType' => 'bvn', 'licenseNumber' => $customerBvn];
-                $identityStrategies[] = ['identityType' => 'BVN', 'licenseNumber' => $customerBvn];
+            if ($explicitIdentityType === 'company' && !empty($customerDetails['license_number'])) {
+                $identityPayload = [
+                    'identityType' => 'company',
+                    'licenseNumber' => trim((string) $customerDetails['license_number']),
+                ];
+            } elseif ($explicitIdentityType === 'personal_nin' || (!empty($customerNin) && empty($customerBvn))) {
+                $ninValue = preg_replace('/\D/', '', (string) ($customerDetails['license_number'] ?? $customerNin));
+                $identityPayload = [
+                    'identityType' => 'personal_nin',
+                    'licenseNumber' => $ninValue,
+                ];
             } else {
-                // Legacy fallback only when neither BVN nor NIN was explicitly provided
-                $identityStrategies[] = [];
+                $bvnValue = !empty($customerBvn)
+                    ? $customerBvn
+                    : \App\Helpers\SettingHelper::getFallbackBvn();
 
-                if (!empty($phone)) {
-                    $digits = preg_replace('/\D/', '', $phone);
-                    if ($digits !== '') {
-                        $identityStrategies[] = ['identityType' => 'phone', 'licenseNumber' => $digits];
-                    }
-                }
-
-                $identityStrategies[] = ['identityType' => 'email', 'licenseNumber' => $email];
+                $identityPayload = [
+                    'identityType' => 'personal',
+                    'licenseNumber' => $bvnValue,
+                ];
             }
 
             $lastError = null;
-            foreach ($identityStrategies as $strat) {
-                try {
-                    $payload = array_merge($baseVaPayload, $strat);
-                    $response = $palmPay->createVirtualAccount($payload);
-                    if (($response['respCode'] ?? null) === '00000000') {
-                        return [
-                            'status' => 'success',
-                            'data' => $response['data']
-                        ];
-                    }
-                    $lastError = $response['respMsg'] ?? 'Unable to create PalmPay virtual account';
-                } catch (\Throwable $ex) {
-                    $lastError = $ex->getMessage();
+            try {
+                $payload = array_merge($baseVaPayload, $identityPayload);
+                $response = $palmPay->createVirtualAccount($payload);
+                if (($response['respCode'] ?? null) === '00000000') {
+                    return [
+                        'status' => 'success',
+                        'data' => $response['data']
+                    ];
                 }
-
-                // Do not retry other strategies if PalmPay explicitly reported a duplicate licenseNumber
-                if ($lastError && str_contains(strtolower((string) $lastError), 'duplicate')) {
-                    break;
-                }
+                $lastError = $response['respMsg'] ?? 'Unable to create PalmPay virtual account';
+            } catch (\Throwable $ex) {
+                $lastError = $ex->getMessage();
             }
 
             // Fallback for local environment testing or when server IP is not whitelisted by PalmPay API
