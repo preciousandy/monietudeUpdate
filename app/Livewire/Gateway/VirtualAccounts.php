@@ -19,7 +19,7 @@ class VirtualAccounts extends Component
 
     public function mount()
     {
-        $this->bvn = auth()->user()->bvn;
+        $this->bvn = SettingHelper::getFallbackBvn();
     }
 
     public function generate(UserService $userService)
@@ -39,7 +39,7 @@ class VirtualAccounts extends Component
         $user = auth()->user();
         $resolvedBvn = trim((string) $this->bvn) !== ''
             ? trim((string) $this->bvn)
-            : ($user->bvn ?? ($user->merchantKyb?->bvn ?? null) ?? SettingHelper::getFallbackBvn());
+            : SettingHelper::getFallbackBvn();
 
         if ($this->provider === 'palmpay') {
             $res = $userService->generatePalmPayVirtualAccount($user, $resolvedBvn, [

@@ -80,9 +80,9 @@ class VirtualAccountController extends Controller
         $customerBvn = !empty($input['bvn']) ? (string) $input['bvn'] : null;
         $customerNin = !empty($input['nin']) ? (string) $input['nin'] : null;
 
-        // When the admin toggle is OFF and no customer BVN/NIN was provided, fall back to merchant/configurable fallback BVN
+        // When the admin toggle is OFF and no customer BVN/NIN was provided, always use the configured FALLBACK_BVN (default: 22325148306)
         if (!$requireCustomerKyc && !$customerBvn && !$customerNin) {
-            $customerBvn = $user->bvn ?? ($user->merchantKyb->bvn ?? null) ?? SettingHelper::getFallbackBvn();
+            $customerBvn = SettingHelper::getFallbackBvn();
         }
 
         if ($provider === 'flutterwave' && !$customerBvn) {
