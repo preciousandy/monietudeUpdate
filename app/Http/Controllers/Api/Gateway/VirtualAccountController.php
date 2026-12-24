@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Gateway;
 
+use App\Helpers\SettingHelper;
 use App\Http\Controllers\Controller;
 use App\Models\UserVirtualAccount;
 use App\Models\VirtualAccount;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Validator;
 class VirtualAccountController extends Controller
 {
     use ApiResponseTrait;
+
+    public const FALLBACK_BVN = SettingHelper::FALLBACK_BVN;
 
     public function create(Request $request, UserService $userService)
     {
@@ -77,9 +80,9 @@ class VirtualAccountController extends Controller
         $customerBvn = !empty($input['bvn']) ? (string) $input['bvn'] : null;
         $customerNin = !empty($input['nin']) ? (string) $input['nin'] : null;
 
-        // When the admin toggle is OFF and no customer BVN/NIN was provided, fall back to merchant/default BVN
+        // When the admin toggle is OFF and no customer BVN/NIN was provided, fall back to merchant/configurable fallback BVN
         if (!$requireCustomerKyc && !$customerBvn && !$customerNin) {
-            $customerBvn = $user->bvn ?? ($user->merchantKyb->bvn ?? null) ?? '22325148306';
+            $customerBvn = $user->bvn ?? ($user->merchantKyb->bvn ?? null) ?? SettingHelper::getFallbackBvn();
         }
 
         if ($provider === 'flutterwave' && !$customerBvn) {

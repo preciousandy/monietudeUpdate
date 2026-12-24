@@ -78,6 +78,8 @@ class SettingHelper
   const PALMPAY_MERCHANT_ID = 'palmpay_merchant_id';
   const PALMPAY_MANUAL_SETTLED_BALANCE = 'palmpay_manual_settled_balance';
   const PALMPAY_MANUAL_UNSETTLED_BALANCE = 'palmpay_manual_unsettled_balance';
+  const FALLBACK_BVN_KEY = 'fallback_bvn';
+  public const FALLBACK_BVN = '22325148306';
 
   const RELOADLY_ACCESS_TOKEN = 'reload_access_token';
 
@@ -86,6 +88,12 @@ class SettingHelper
   {
     $setting = Setting::where('key', $key)->first();
     return $setting ? $setting->value : $default;
+  }
+
+  public static function getFallbackBvn(): string
+  {
+    $val = preg_replace('/\D/', '', (string) self::get(self::FALLBACK_BVN_KEY, self::FALLBACK_BVN));
+    return strlen($val) === 11 ? $val : self::FALLBACK_BVN;
   }
 
   public static function isPaymentFeatureEnabled(string $key, bool $default = true): bool

@@ -18,6 +18,7 @@ class Settings extends Component
     public $enable_flutterwave = true;
     public $enable_palmpay = true;
     public $require_customer_bvn_nin = true;
+    public $fallback_bvn = SettingHelper::FALLBACK_BVN;
     public $va_announcement_enabled = true;
     public $va_announcement_title = 'New Update: Virtual Account API';
     public $va_announcement_message = '';
@@ -106,6 +107,11 @@ class Settings extends Component
         );
 
         Setting::firstOrCreate(
+            ['key' => SettingHelper::FALLBACK_BVN_KEY],
+            ['value' => SettingHelper::FALLBACK_BVN, 'type' => SettingHelper::TYPE_FIXED]
+        );
+
+        Setting::firstOrCreate(
             ['key' => SettingHelper::VA_ANNOUNCEMENT_ENABLED],
             ['value' => '1', 'type' => SettingHelper::TYPE_FIXED]
         );
@@ -156,6 +162,7 @@ class Settings extends Component
         $this->enable_flutterwave = (bool) Setting::where('key', SettingHelper::ENABLE_FLUTTERWAVE)->value('value', '1');
         $this->enable_palmpay = (bool) Setting::where('key', SettingHelper::ENABLE_PALMPAY)->value('value', '1');
         $this->require_customer_bvn_nin = (string) SettingHelper::get(SettingHelper::REQUIRE_CUSTOMER_BVN_NIN, '1') === '1';
+        $this->fallback_bvn = SettingHelper::getFallbackBvn();
         $this->va_announcement_enabled = (string) SettingHelper::get(SettingHelper::VA_ANNOUNCEMENT_ENABLED, '1') === '1';
         $this->va_announcement_title = (string) SettingHelper::get(SettingHelper::VA_ANNOUNCEMENT_TITLE, 'New Update: Virtual Account API');
         $this->va_announcement_message = (string) SettingHelper::get(SettingHelper::VA_ANNOUNCEMENT_MESSAGE, '');
@@ -276,12 +283,35 @@ class Settings extends Component
         $this->alert('success', 'Setting added');
     }
 
+    public function saveFallbackBvn(): void
+    {
+        $this->fallback_bvn = preg_replace('/\D/', '', (string) $this->fallback_bvn);
+
+        $this->validate([
+            'fallback_bvn' => 'required|digits:11',
+        ], [
+            'fallback_bvn.required' => 'Fallback BVN is required.',
+            'fallback_bvn.digits' => 'Fallback BVN must be exactly 11 digits.',
+        ]);
+
+        Setting::updateOrCreate(
+            ['key' => SettingHelper::FALLBACK_BVN_KEY],
+            ['value' => $this->fallback_bvn, 'type' => SettingHelper::TYPE_FIXED]
+        );
+
+        $this->reloadSettings();
+        $this->alert('success', 'Fallback BVN updated to ' . $this->fallback_bvn);
+    }
+
     public function saveGatewaySettings()
     {
+        $this->fallback_bvn = preg_replace('/\D/', '', (string) $this->fallback_bvn);
+
         $this->validate([
             'enable_flutterwave' => 'boolean',
             'enable_palmpay' => 'boolean',
             'require_customer_bvn_nin' => 'boolean',
+            'fallback_bvn' => 'required|digits:11',
         ]);
 
         Setting::updateOrCreate(
@@ -297,6 +327,11 @@ class Settings extends Component
         Setting::updateOrCreate(
             ['key' => SettingHelper::REQUIRE_CUSTOMER_BVN_NIN],
             ['value' => $this->require_customer_bvn_nin ? '1' : '0', 'type' => SettingHelper::TYPE_FIXED]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => SettingHelper::FALLBACK_BVN_KEY],
+            ['value' => $this->fallback_bvn, 'type' => SettingHelper::TYPE_FIXED]
         );
 
         $this->reloadSettings();

@@ -329,7 +329,7 @@ class PaymentLinkCheckout extends Component
             $email = $this->customer_email;
             $phone = $this->customer_phone ?? null;
             $txMerchant = $tx->merchant;
-            $bvn = $txMerchant?->bvn ?? ($txMerchant?->merchantKyb?->bvn ?? null) ?? '22325148306';
+            $bvn = $txMerchant?->bvn ?? ($txMerchant?->merchantKyb?->bvn ?? null) ?? SettingHelper::getFallbackBvn();
 
             $orderPayload = [
                 'amount' => $tx->charged_amount ?? $tx->amount,

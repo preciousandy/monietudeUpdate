@@ -29,22 +29,27 @@ class VirtualAccounts extends Component
             return;
         }
 
+        $requireKyc = (string) SettingHelper::get(SettingHelper::REQUIRE_CUSTOMER_BVN_NIN, '1') === '1';
+
         $this->validate([
-            'bvn' => 'required|digits:11',
+            'bvn' => $requireKyc ? 'required|digits:11' : 'nullable|digits:11',
             'provider' => 'required|in:palmpay,flutterwave',
         ]);
 
         $user = auth()->user();
+        $resolvedBvn = trim((string) $this->bvn) !== ''
+            ? trim((string) $this->bvn)
+            : ($user->bvn ?? ($user->merchantKyb?->bvn ?? null) ?? SettingHelper::getFallbackBvn());
 
         if ($this->provider === 'palmpay') {
-            $res = $userService->generatePalmPayVirtualAccount($user, $this->bvn, [
+            $res = $userService->generatePalmPayVirtualAccount($user, $resolvedBvn, [
                 'name' => $user->first_name . ' ' . $user->last_name,
                 'email' => $user->email,
                 'phone' => $user->phone ?? $user->contact ?? '',
                 'merchant_ref' => 'merchant_va_' . $user->id,
             ]);
         } else {
-            $res = $userService->generateAccountNumber($user, $this->bvn);
+            $res = $userService->generateAccountNumber($user, $resolvedBvn);
         }
 
         if (($res['status'] ?? null) !== 'success') {

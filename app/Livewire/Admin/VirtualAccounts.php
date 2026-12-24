@@ -177,7 +177,7 @@ class VirtualAccounts extends Component
             return;
         }
 
-        $bvn = $this->create_bvn ?: ($user->bvn ?? '22325148306');
+        $bvn = $this->create_bvn ?: ($user->bvn ?? \App\Helpers\SettingHelper::getFallbackBvn());
         $customerDetails = [
             'name' => $this->create_customer_name,
             'phone' => $this->create_customer_phone,

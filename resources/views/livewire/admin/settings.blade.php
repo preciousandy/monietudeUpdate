@@ -48,6 +48,44 @@
                     <div class="relative w-14 h-7 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
                 </label>
             </div>
+
+            <!-- Fallback BVN Input for Virtual Account Creation -->
+            <div class="md:col-span-2 p-4 border border-slate-200 rounded-xl bg-slate-50/70 space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <label for="fallback_bvn" class="font-bold text-sm text-gray-900 flex items-center gap-2">
+                            <i class="fa fa-id-card text-indigo-600"></i>
+                            <span>Fallback BVN (Virtual Account Creation)</span>
+                        </label>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            Used as the default fallback BVN for merchant user virtual account creation when a BVN is not supplied (and customer BVN/NIN requirement is OFF).
+                        </p>
+                    </div>
+                    <span class="text-[11px] font-mono bg-white border border-slate-200 px-2.5 py-1 rounded-lg text-slate-600 shrink-0">
+                        Default: <strong>{{ \App\Helpers\SettingHelper::FALLBACK_BVN }}</strong>
+                    </span>
+                </div>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <input
+                        id="fallback_bvn"
+                        type="text"
+                        inputmode="numeric"
+                        maxlength="11"
+                        wire:model.defer="fallback_bvn"
+                        placeholder="{{ \App\Helpers\SettingHelper::FALLBACK_BVN }}"
+                        class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500"
+                    />
+                    <button
+                        type="button"
+                        wire:click="saveFallbackBvn"
+                        class="px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider text-white shadow-sm cursor-pointer shrink-0"
+                        style="background-color: #4f46e5; color: #ffffff;"
+                    >
+                        <i class="fa fa-floppy-disk mr-1"></i> Save Fallback BVN
+                    </button>
+                </div>
+                <x-input-error :messages="$errors->get('fallback_bvn')" class="mt-1" />
+            </div>
         </div>
         <div class="mt-3">
             <x-primary-button wire:click="saveGatewaySettings" class="rounded-xl w-full md:w-auto">
