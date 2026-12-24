@@ -118,7 +118,7 @@ class OnboardingController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'email' => 'required|email',
-            'bvn' => 'required|digits:11',
+            'bvn' => 'nullable|digits:11',
         ]);
 
 
@@ -129,8 +129,11 @@ class OnboardingController extends Controller
         try {
 
             $userService = new UserService();
+            $resolvedBvn = trim((string) $request->input('bvn', '')) !== ''
+                ? trim((string) $request->input('bvn'))
+                : \App\Helpers\SettingHelper::getFallbackBvn();
 
-            $data = $userService->generateAccountNumber(auth()->user(), $request->bvn);
+            $data = $userService->generateAccountNumber(auth()->user(), $resolvedBvn);
 
             if ($data['status'] == 'error') {
                 return $this->error($data['message']);

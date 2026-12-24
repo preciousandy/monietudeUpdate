@@ -105,7 +105,7 @@ class Show extends Component
 
         if (!$userVirtualAccount) {
             try {
-                $bvn = $this->user->merchantKyb?->bvn ?? $this->user->bvn ?? null;
+                $bvn = \App\Helpers\SettingHelper::getFallbackBvn();
                 $customerDetails = [
                     'email' => $this->user->email,
                     'name' => $this->user->first_name . ' ' . $this->user->last_name,

@@ -55,7 +55,7 @@ class VerifyKycModal extends Component
 
         if (!$userVirtualAccount) {
             try {
-                $bvn = $user->merchantKyb?->bvn ?? $user->bvn ?? null;
+                $bvn = \App\Helpers\SettingHelper::getFallbackBvn();
                 $customerDetails = [
                     'email' => $user->email,
                     'name' => $user->first_name . ' ' . $user->last_name,

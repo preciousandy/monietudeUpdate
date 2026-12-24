@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Helpers\SettingHelper;
 use App\Models\UserVirtualAccount;
 use App\Services\UserService;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class CreateVirtualAccount extends Component
     {
         $userService = new UserService();
         $user = auth()->user();
-        $bvn = $user->merchantKyb?->bvn ?? $user->bvn ?? null;
+        $bvn = SettingHelper::getFallbackBvn();
         $customerDetails = [
             'email' => $user->email,
             'name' => $user->first_name . ' ' . $user->last_name,

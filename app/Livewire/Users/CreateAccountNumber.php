@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Users;
 
+use App\Helpers\SettingHelper;
 use App\Services\UserService;
 use Illuminate\Support\Facades\DB;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
@@ -21,7 +22,7 @@ class CreateAccountNumber extends Component
         }
         $this->fill([
             'email' => auth()->user()->email,
-            'bvn' => auth()->user()->bvn,
+            'bvn' => SettingHelper::getFallbackBvn(),
         ]);
     }
 
@@ -29,11 +30,15 @@ class CreateAccountNumber extends Component
     {
         $this->validate([
             'email' => 'required|email',
-            'bvn' => 'required|digits:11',
+            'bvn' => 'nullable|digits:11',
         ]);
 
         $user = auth()->user();
-        $res = $userService->generatePalmPayVirtualAccount($user, $this->bvn, [
+        $resolvedBvn = trim((string) $this->bvn) !== ''
+            ? trim((string) $this->bvn)
+            : SettingHelper::getFallbackBvn();
+
+        $res = $userService->generatePalmPayVirtualAccount($user, $resolvedBvn, [
             'name' => $user->first_name . ' ' . $user->last_name,
             'email' => $this->email,
             'phone' => $user->phone ?? $user->contact ?? '',
@@ -41,7 +46,7 @@ class CreateAccountNumber extends Component
         ]);
 
         if (($res['status'] ?? 'error') === 'error') {
-            $res = $userService->generateAccountNumber($user, $this->bvn);
+            $res = $userService->generateAccountNumber($user, $resolvedBvn);
         }
 
         if (($res['status'] ?? 'error') === 'error') {
